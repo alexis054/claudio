@@ -1,0 +1,78 @@
+/* Design tokens — Escuela de Conductores Claudio
+   Capa 1: primitivos (colores del logo). Capa 2: semánticos. Los componentes solo usan semánticos. */
+:root {
+  /* Primitivos */
+  --red-700: #A91818;
+  --red-600: #C81E1E;
+  --red-100: #FBE4E2;
+  --yellow-400: #F8D000;
+  --yellow-100: #FFF6C7;
+  --ink-900: #101010;
+  --ink-700: #3A3A3A;
+  --ink-500: #5C5C5C;
+  --paper-50: #FFFFFF;
+  --paper-100: #F4F3F0;
+  --paper-200: #E8E7E3;
+  --green-700: #0B7A3B;
+
+  /* Semánticos */
+  --color-bg: var(--paper-100);
+  --color-surface: var(--paper-50);
+  --color-surface-alt: var(--paper-200);
+  --color-text: var(--ink-900);
+  --color-text-muted: var(--ink-500);
+  --color-border: #D6D4CF;
+  --color-accent: var(--red-600);
+  --color-accent-hover: var(--red-700);
+  --color-on-accent: #FFFFFF;
+  --color-highlight: var(--yellow-400);
+  --color-on-highlight: var(--ink-900);
+  --color-inverse: var(--ink-900);
+  --color-on-inverse: #FFFFFF;
+  --color-success: var(--green-700);
+  --color-focus: #0B57D0;
+  --color-whatsapp: var(--green-700);
+
+  /* Tipografía */
+  --font-display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --text-2xl: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  --text-hero: clamp(2.5rem, 1.6rem + 4.2vw, 4.75rem);
+  --leading-tight: 1.1;
+  --leading-body: 1.6;
+
+  /* Espaciado (escala de 4px) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: 6rem;
+
+  /* Forma y elevación */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-1: 0 1px 2px rgb(16 16 16 / 0.08), 0 2px 8px rgb(16 16 16 / 0.06);
+  --shadow-2: 0 8px 28px rgb(16 16 16 / 0.16);
+
+  /* Layout */
+  --container: 70rem;
+  --measure: 65ch;
+  --header-h: 4.25rem;
+  --target-min: 2.75rem; /* 44px: tamaño mínimo de objetivo táctil */
+
+  /* Movimiento */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 150ms;
+  --dur-2: 260ms;
+}
