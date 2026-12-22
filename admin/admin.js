@@ -15,7 +15,7 @@
   function slug(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, ''); }
   function copy(text) { return (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copiado'); }, function () { toast('No se pudo copiar. Seleccioná el texto y copialo.', true); }); }
 
-  var CATS = { manual: ['Manual del conductor', 'pdf'], leyes: ['Leyes de tránsito', 'pdf'], investigacion: ['Investigación', 'pdf'], 'videos-maniobras': ['Videos: maniobras', 'video'], 'videos-transito': ['Videos: tránsito', 'video'], 'videos-mecanica': ['Videos: mecánica', 'video'], recomendaciones: ['Recomendaciones (ítem de checklist)', 'text'] };
+  var LAYOUTS = { archivos: ['Archivos (PDF)', 'pdf'], videos: ['Videos', 'video'], checklist: ['Checklist (lista de tildes)', 'text'] };
 
   /* ---------- diálogos ---------- */
   function dialog(html, onOpen) {
@@ -73,7 +73,7 @@
 
   /* ---------- shell ---------- */
   var ROUTES = { panel: 'Panel', alumnos: 'Alumnos', contenido: 'Contenido', preguntas: 'Preguntas' };
-  function routeId() { var h = location.hash.slice(1); return ROUTES[h] ? h : 'panel'; }
+  function routeId() { var h = location.hash.slice(1); return ROUTES[h] || h.indexOf('contenido-') === 0 ? h : 'panel'; }
   function start(p) {
     me = p;
     root.innerHTML = '<div class="shell"><aside class="sidebar" id="sidebar" aria-label="Menú de administración"><a class="sidebar-brand" href="#panel"><img src="../assets/logo-320.png" alt="" width="44" height="44">Administración</a><nav aria-label="Administración"><ul id="nav"></ul></nav></aside>' +
@@ -92,11 +92,12 @@
   var token = 0;
   function route(first) {
     var id = routeId(), view = document.getElementById('view'); if (!view) return;
-    document.getElementById('nav').innerHTML = Object.keys(ROUTES).map(function (k) { return '<li><a class="nav-link" href="#' + k + '"' + (k === id ? ' aria-current="page"' : '') + '>' + ROUTES[k] + '</a></li>'; }).join('');
-    document.title = ROUTES[id] + ' | Administración';
+    var base = id.indexOf('contenido-') === 0 ? 'contenido' : id;
+    document.getElementById('nav').innerHTML = Object.keys(ROUTES).map(function (k) { return '<li><a class="nav-link" href="#' + k + '"' + (k === base ? ' aria-current="page"' : '') + '>' + ROUTES[k] + '</a></li>'; }).join('');
+    document.title = ROUTES[base] + ' | Administración';
     var my = ++token; view.setAttribute('aria-busy', 'true'); view.innerHTML = skeleton();
-    VIEWS[id]().then(function (html) {
-      if (my !== token) return; view.removeAttribute('aria-busy'); view.innerHTML = html.html; if (html.bind) html.bind(view);
+    (base === 'contenido' && id !== 'contenido' ? VIEWS.subseccion(id.slice(10)) : VIEWS[id]()).then(function (html) {
+      if (my !== token) return; view.removeAttribute('aria-busy'); view.innerHTML = '<div>' + html.html + '</div>'; if (html.bind) html.bind(view.firstChild);
       if (first !== true) { var h = document.getElementById('view-title'); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     }).catch(function (x) { if (my !== token) return; view.removeAttribute('aria-busy'); view.innerHTML = '<div class="view-head"><h1 id="view-title" tabindex="-1">No se pudo cargar</h1><p>' + esc(x.message) + '</p></div><button class="btn btn-primary" onclick="location.reload()">Reintentar</button>'; });
   }
@@ -175,29 +176,63 @@
     },
 
     contenido: function () {
-      return API.listContentAdmin().then(function (items) {
-        var html = head('Contenido', 'PDF, videos y recomendaciones que ven los alumnos.', '<div><button class="btn btn-primary" id="new" type="button">Agregar contenido</button></div>') +
-          '<div class="toolbar"><div class="field"><label for="cat">Sección</label><select id="cat"><option value="">Todas</option>' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '">' + esc(CATS[k][0]) + '</option>'; }).join('') + '</select></div></div>' +
-          '<div class="table-wrap"><table><caption class="visually-hidden">Contenido del campus</caption><thead><tr><th scope="col">Título</th><th scope="col">Sección</th><th scope="col">Origen</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody id="tb"></tbody></table></div>';
-        function rows(cat) {
-          var l = items.filter(function (i) { return !cat || i.category === cat; });
-          if (!l.length) return '<tr><td colspan="5" class="empty">No hay contenido en esta sección.</td></tr>';
-          return l.map(function (i) {
-            var src = i.kind === 'text' ? '–' : i.url ? 'Enlace' : i.file_path ? 'Archivo' : '<span class="badge warn">Sin cargar</span>';
-            return '<tr data-id="' + esc(i.id) + '"><td class="name"><strong>' + esc(i.title) + '</strong>' + (i.description ? '<small>' + esc(i.description) + '</small>' : '') + '</td><td>' + esc(CATS[i.category][0]) + '</td><td>' + src + '</td><td><span class="badge ' + (i.published ? 'ok' : 'off') + '">' + (i.published ? 'Publicado' : 'Oculto') + '</span></td>' +
-              '<td><div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></td></tr>';
-          }).join('');
-        }
+      return Promise.all([API.listSections(), API.listContentAdmin()]).then(function (r) {
+        var secs = r[0], items = r[1];
+        var tops = secs.filter(function (x) { return !x.parent_id; }).sort(function (a, b) { return a.sort - b.sort; });
+        function subs(p) { return secs.filter(function (x) { return x.parent_id === p.id; }).sort(function (a, b) { return a.sort - b.sort; }); }
+        function count(id) { return items.filter(function (c) { return c.section_id === id; }).length; }
+        function mv(sib, x) { var i = sib.indexOf(x); return '<button class="btn btn-ghost btn-xs" data-a="up" aria-label="Subir ' + esc(x.title) + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="btn btn-ghost btn-xs" data-a="down" aria-label="Bajar ' + esc(x.title) + '"' + (i === sib.length - 1 ? ' disabled' : '') + '>↓</button>'; }
+        var vis = function (x) { return '<span class="badge ' + (x.published ? 'ok' : 'off') + '">' + (x.published ? 'Visible' : 'Oculta') + '</span>'; };
+        var html = head('Contenido', 'Organizá el material en secciones y subsecciones. Lo que cargues aparece en el menú del campus.', '<div><button class="btn btn-primary" id="new-sec" type="button">Nueva sección</button></div>') +
+          (tops.length ? tops.map(function (t) {
+            var ch = subs(t);
+            return '<section class="box sec" data-id="' + esc(t.id) + '" aria-label="Sección ' + esc(t.title) + '"><div class="sec-head"><h2>' + esc(t.title) + ' ' + vis(t) + '</h2><div class="actions">' + mv(tops, t) +
+              '<button class="btn btn-ghost btn-xs" data-a="edit-sec">Editar</button><button class="btn btn-ghost btn-xs" data-a="add-sub">Agregar subsección</button><button class="btn btn-ghost btn-xs" data-a="del-sec">Eliminar</button></div></div>' +
+              (ch.length ? '<ul class="rows subs">' + ch.map(function (c) {
+                return '<li data-id="' + esc(c.id) + '"><div><a href="#contenido-' + esc(c.id) + '"><strong>' + esc(c.title) + '</strong></a> ' + vis(c) + '<br><small>' + LAYOUTS[c.layout][0] + ' · ' + count(c.id) + (count(c.id) === 1 ? ' ítem' : ' ítems') + '</small></div><div class="actions">' + mv(ch, c) +
+                  '<a class="btn btn-primary btn-xs" href="#contenido-' + esc(c.id) + '">Cargar material</a><button class="btn btn-ghost btn-xs" data-a="edit-sub">Editar</button><button class="btn btn-ghost btn-xs" data-a="del-sub">Eliminar</button></div></li>';
+              }).join('') + '</ul>' : '<p class="empty">Esta sección todavía no tiene subsecciones.</p>') + '</section>';
+          }).join('') : '<p class="empty">Todavía no hay secciones. Creá la primera con "Nueva sección".</p>');
         return {
           html: html, bind: function (v) {
-            var tb = v.querySelector('#tb'), sel = v.querySelector('#cat'); tb.innerHTML = rows('');
-            sel.addEventListener('change', function () { tb.innerHTML = rows(sel.value); });
-            v.querySelector('#new').addEventListener('click', function () { contentForm(null, sel.value); });
+            function find(id) { return secs.filter(function (x) { return x.id === id; })[0]; }
+            function done(msg) { return function () { if (msg) toast(msg); refresh(); }; }
+            function err(x) { toast(x.message, true); }
+            v.querySelector('#new-sec').addEventListener('click', function () { sectionForm(null, null); });
+            v.addEventListener('click', function (e) {
+              var b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
+              var li = b.closest('li[data-id]'), sec = b.closest('.sec'), x = find(li ? li.dataset.id : sec.dataset.id), a = b.dataset.a;
+              if (a === 'up' || a === 'down') API.moveSection(x.id, a === 'up' ? -1 : 1).then(done(), err);
+              else if (a === 'edit-sec' || a === 'edit-sub') sectionForm(x, x.parent_id);
+              else if (a === 'add-sub') sectionForm(null, x.id);
+              else confirmDlg('Eliminar ' + (x.parent_id ? 'subsección' : 'sección'), x.parent_id ? 'Se elimina "' + x.title + '" y todo el material que tiene cargado. No se puede deshacer.' : 'Se elimina "' + x.title + '", sus subsecciones y todo el material cargado. No se puede deshacer.', 'Eliminar').then(function (y) { if (y) API.deleteSection(x.id).then(done('Eliminado'), err); });
+            });
+          }
+        };
+      });
+    },
+
+    subseccion: function (id) {
+      return Promise.all([API.listSections(), API.listContentAdmin(id)]).then(function (r) {
+        var sub = r[0].filter(function (x) { return x.id === id; })[0];
+        if (!sub) return { html: head('No encontrada', 'Esa subsección ya no existe.') + '<a class="btn btn-primary" href="#contenido">Volver a Contenido</a>' };
+        var par = r[0].filter(function (x) { return x.id === sub.parent_id; })[0], items = r[1], lay = sub.layout;
+        var html = '<p><a href="#contenido">← Contenido</a></p>' + head(sub.title, (par ? par.title + ' · ' : '') + LAYOUTS[lay][0], '<div><button class="btn btn-primary" id="new" type="button">' + (lay === 'checklist' ? 'Agregar ítem' : 'Agregar material') + '</button></div>') +
+          (items.length ? '<div class="table-wrap"><table><caption class="visually-hidden">Material de ' + esc(sub.title) + '</caption><thead><tr><th scope="col">Título</th>' + (lay === 'checklist' ? '' : '<th scope="col">Origen</th>') + '<th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody id="tb">' +
+            items.map(function (i) {
+              var src = i.url ? 'Enlace' : i.file_path ? 'Archivo' : '<span class="badge warn">Sin cargar</span>';
+              return '<tr data-id="' + esc(i.id) + '"><td class="name"><strong>' + esc(i.title) + '</strong>' + (i.description ? '<small>' + esc(i.description) + '</small>' : '') + '</td>' + (lay === 'checklist' ? '' : '<td>' + src + '</td>') + '<td><span class="badge ' + (i.published ? 'ok' : 'off') + '">' + (i.published ? 'Visible' : 'Oculto') + '</span></td>' +
+                '<td><div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></td></tr>';
+            }).join('') + '</tbody></table></div>' : '<p class="empty">Todavía no cargaste nada acá. Usá el botón de arriba.</p>');
+        return {
+          html: html, bind: function (v) {
+            v.querySelector('#new').addEventListener('click', function () { contentForm(null, sub); });
+            var tb = v.querySelector('#tb'); if (!tb) return;
             tb.addEventListener('click', function (e) {
               var b = e.target.closest('button[data-a]'); if (!b) return;
               var it = items.filter(function (x) { return x.id === b.closest('tr').dataset.id; })[0];
-              if (b.dataset.a === 'edit') contentForm(it);
-              else confirmDlg('Eliminar contenido', '¿Eliminar "' + it.title + '"? Los alumnos dejarán de verlo.', 'Eliminar').then(function (y) { if (y) API.deleteContent(it.id).then(function () { toast('Contenido eliminado'); refresh(); }, function (x) { toast(x.message, true); }); });
+              if (b.dataset.a === 'edit') contentForm(it, sub);
+              else confirmDlg('Eliminar', '¿Eliminar "' + it.title + '"? Los alumnos dejarán de verlo.', 'Eliminar').then(function (y) { if (y) API.deleteContent(it.id).then(function () { toast('Eliminado'); refresh(); }, function (x) { toast(x.message, true); }); });
             });
           }
         };
@@ -280,25 +315,32 @@
   }
 
   /* ---------- acciones: contenido y preguntas ---------- */
-  function contentForm(it, presetCat) {
-    var cat = it ? it.category : (presetCat || 'videos-maniobras');
-    formDlg(it ? 'Editar contenido' : 'Agregar contenido',
-      field('c-cat', 'Sección', '<select id="c-cat" name="category">' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (k === cat ? ' selected' : '') + '>' + esc(CATS[k][0]) + '</option>'; }).join('') + '</select>') +
-      field('c-title', 'Título', '<input id="c-title" name="title" required value="' + esc(it && it.title) + '" autocomplete="off">') +
-      '<div id="c-more">' +
-      field('c-desc', 'Descripción', '<textarea id="c-desc" name="description">' + esc(it && it.description) + '</textarea>') +
-      field('c-url', 'Enlace', '<input id="c-url" name="url" type="url" placeholder="https://" value="' + esc(it && it.url) + '" autocomplete="off">', 'Para videos conviene un enlace de YouTube "no listado".') +
-      field('c-file', 'o subir un archivo', '<input id="c-file" name="file" type="file">', it && it.file_path ? 'Archivo actual cargado. Subí otro solo si querés reemplazarlo.' : 'PDF o video (el plan gratuito admite hasta 50 MB por archivo).') +
-      '</div><label class="check"><input type="checkbox" name="published"' + (!it || it.published ? ' checked' : '') + '> Visible para los alumnos</label>',
+  function sectionForm(x, parentId) {
+    var isSub = !!parentId, t = isSub ? 'subsección' : 'sección';
+    formDlg((x ? 'Editar ' : 'Nueva ') + t,
+      field('s-title', 'Nombre', '<input id="s-title" name="title" required value="' + esc(x && x.title) + '" autocomplete="off">', isSub ? 'Por ejemplo: Manual del conductor, Leyes, Maniobras.' : 'Agrupa subsecciones. Por ejemplo: Material de estudio, Videos.') +
+      (isSub ? field('s-layout', 'Tipo de material', '<select id="s-layout" name="layout">' + Object.keys(LAYOUTS).map(function (k) { return '<option value="' + k + '"' + (x && x.layout === k ? ' selected' : '') + '>' + LAYOUTS[k][0] + '</option>'; }).join('') + '</select>', 'Define cómo lo ven los alumnos. Los PDF van en "Archivos".') : '') +
+      '<label class="check"><input type="checkbox" name="published"' + (!x || x.published ? ' checked' : '') + '> Visible para los alumnos</label>',
       'Guardar', function (f) {
-        var c = f.category.value, kind = CATS[c][1], file = f.file.files[0] || null, url = f.url.value.trim();
-        if (!f.title.value.trim()) throw new Error('Completá el título.');
-        if (kind !== 'text' && !url && !file && !(it && it.file_path)) throw new Error('Agregá un enlace o subí un archivo.');
+        if (!f.title.value.trim()) throw new Error('Escribí un nombre.');
+        return API.saveSection({ id: x && x.id, parent_id: parentId || null, title: f.title.value.trim(), layout: isSub ? f.layout.value : 'archivos', published: f.published.checked }).then(function () { toast('Guardado'); refresh(); });
+      });
+  }
+  function contentForm(it, sub) {
+    var lay = sub.layout, kind = LAYOUTS[lay][1], isCheck = lay === 'checklist';
+    formDlg(it ? 'Editar' : (isCheck ? 'Agregar ítem' : 'Agregar material'),
+      field('c-title', isCheck ? 'Texto del ítem' : 'Título', '<input id="c-title" name="title" required value="' + esc(it && it.title) + '" autocomplete="off">') +
+      (isCheck ? '' :
+        field('c-desc', 'Descripción (opcional)', '<textarea id="c-desc" name="description">' + esc(it && it.description) + '</textarea>') +
+        field('c-url', 'Enlace', '<input id="c-url" name="url" type="url" placeholder="https://" value="' + esc(it && it.url) + '" autocomplete="off">', lay === 'videos' ? 'Para videos conviene un enlace de YouTube "no listado".' : 'Si el PDF está en internet, pegá su enlace.') +
+        field('c-file', 'o subir un archivo', '<input id="c-file" name="file" type="file" accept="' + (lay === 'videos' ? 'video/*' : 'application/pdf') + '">', it && it.file_path ? 'Ya hay un archivo cargado. Subí otro solo si querés reemplazarlo.' : 'Hasta 50 MB por archivo en el plan gratuito.')) +
+      '<label class="check"><input type="checkbox" name="published"' + (!it || it.published ? ' checked' : '') + '> Visible para los alumnos</label>',
+      'Guardar', function (f) {
+        var file = isCheck ? null : f.file.files[0] || null, url = isCheck ? '' : f.url.value.trim();
+        if (!f.title.value.trim()) throw new Error('Completá el ' + (isCheck ? 'texto.' : 'título.'));
+        if (!isCheck && !url && !file && !(it && it.file_path)) throw new Error('Agregá un enlace o subí un archivo.');
         if (file && file.size > 50 * 1024 * 1024) throw new Error('El archivo supera los 50 MB. Subilo a YouTube como "no listado" y pegá el enlace.');
-        return API.saveContent({ id: it && it.id, category: c, kind: kind, title: f.title.value.trim(), description: kind === 'text' ? '' : f.description.value.trim(), url: kind === 'text' ? null : url || null, file_path: it && it.file_path, published: f.published.checked }, file).then(function () { toast('Contenido guardado'); refresh(); });
-      }, function (f) {
-        function sync() { var k = CATS[f.category.value][1]; document.getElementById('c-more').hidden = k === 'text'; f.file.accept = k === 'pdf' ? 'application/pdf' : k === 'video' ? 'video/*' : ''; }
-        f.category.addEventListener('change', sync); sync();
+        return API.saveContent({ id: it && it.id, section_id: sub.id, kind: kind, title: f.title.value.trim(), description: isCheck ? '' : f.description.value.trim(), url: url || null, file_path: it && it.file_path, published: f.published.checked }, file).then(function () { toast('Guardado'); refresh(); });
       });
   }
   function questionForm(q) {

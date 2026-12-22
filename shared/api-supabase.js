@@ -41,7 +41,31 @@
     signOut: function () { return sb.auth.signOut().then(function () {}); },
     touch: function () { return sb.rpc('touch_last_seen').then(function () {}); },
 
-    listContent: function (cat) { return sb.from('content_items').select('*').eq('category', cat).eq('published', true).order('sort').order('created_at').then(ok); },
+    listSections: function () { return sb.from('sections').select('*').order('sort').order('created_at').then(function (r) {
+      var all = ok(r); return Promise.resolve(all).then(function (l) { return l.filter(function (x) { return !x.parent_id || l.some(function (p) { return p.id === x.parent_id; }); }); }); }); },
+    saveSection: function (x) {
+      var row = { title: x.title, published: !!x.published };
+      if (x.id) { if (x.layout) row.layout = x.layout; return sb.from('sections').update(row).eq('id', x.id).then(function (r) { if (r.error) return fail(r.error); return true; }); }
+      row.parent_id = x.parent_id || null; row.layout = x.parent_id ? (x.layout || 'archivos') : 'archivos';
+      var q = sb.from('sections').select('sort');
+      q = x.parent_id ? q.eq('parent_id', x.parent_id) : q.is('parent_id', null);
+      return q.order('sort', { ascending: false }).limit(1).then(function (r) {
+        row.sort = (r.data && r.data[0] ? r.data[0].sort : 0) + 1;
+        return sb.from('sections').insert(row).then(function (r2) { if (r2.error) return fail(r2.error); return true; });
+      });
+    },
+    deleteSection: function (id) { return sb.from('sections').delete().eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
+    moveSection: function (id, dir) {
+      return sb.from('sections').select('id,parent_id,sort,created_at').then(function (r) {
+        if (r.error) return fail(r.error);
+        var me = r.data.filter(function (s) { return s.id === id; })[0];
+        var sib = r.data.filter(function (s) { return (s.parent_id || null) === (me.parent_id || null); }).sort(function (a, b) { return a.sort - b.sort || (a.created_at < b.created_at ? -1 : 1); });
+        var i = sib.indexOf(sib.filter(function (s) { return s.id === id; })[0]), j = i + dir; if (j < 0 || j >= sib.length) return true;
+        sib.splice(j, 0, sib.splice(i, 1)[0]);
+        return Promise.all(sib.map(function (s, k) { return sb.from('sections').update({ sort: k + 1 }).eq('id', s.id); })).then(function (rs) { rs.forEach(function (x) { if (x.error) throw x.error; }); return true; }).catch(fail);
+      });
+    },
+    listContent: function (sectionId) { return sb.from('content_items').select('*').eq('section_id', sectionId).eq('published', true).order('sort').order('created_at').then(ok); },
     openItem: function (item) {
       sb.from('content_views').insert({ item_id: item.id }).then(function () {});
       if (item.url) return Promise.resolve(item.url);
@@ -58,15 +82,15 @@
     setActive: function (id, on) { return fn({ action: 'set_active', id: id, active: on }); },
     deleteStudent: function (id) { return fn({ action: 'delete', id: id }); },
 
-    listContentAdmin: function () { return sb.from('content_items').select('*').order('category').order('sort').order('created_at').then(ok); },
+    listContentAdmin: function (sectionId) { var q = sb.from('content_items').select('*'); if (sectionId) q = q.eq('section_id', sectionId); return q.order('sort').order('created_at').then(ok); },
     saveContent: function (it, file) {
       var up = Promise.resolve(it.file_path || null);
       if (file) {
-        var path = it.category + '/' + Date.now() + '-' + safeName(file.name);
+        var path = it.section_id + '/' + Date.now() + '-' + safeName(file.name);
         up = sb.storage.from(BUCKET).upload(path, file, { upsert: false }).then(function (r) { return r.error ? fail(r.error) : path; });
       }
       return up.then(function (path) {
-        var row = { category: it.category, kind: it.kind, title: it.title, description: it.description || '', url: it.url || null, file_path: path, published: !!it.published };
+        var row = { section_id: it.section_id, kind: it.kind, title: it.title, description: it.description || '', url: it.url || null, file_path: path, published: !!it.published };
         var q = it.id ? sb.from('content_items').update(row).eq('id', it.id) : sb.from('content_items').insert(row);
         return q.then(function (r) { if (r.error) return fail(r.error); return true; });
       });

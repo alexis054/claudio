@@ -53,3 +53,11 @@ dialog::backdrop { background: rgb(16 16 16 / 0.6); }
 .q-text { font-weight: 700; }
 td .actions { flex-wrap: nowrap; }
 td.name { min-width: 10rem; }
+
+.sec { margin-bottom: var(--space-4); }
+.sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); align-items: center; margin-bottom: var(--space-3); }
+.sec-head h2 { margin: 0; font: 800 var(--text-lg) var(--font-body); display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.subs li { align-items: center; padding: var(--space-2) 0; flex-wrap: wrap; }
+.subs a { color: var(--color-text); }
+.subs small { color: var(--color-text-muted); }
+button:disabled { opacity: .45; cursor: not-allowed; }
