@@ -1,0 +1,7 @@
+.git
+.assetsignore
+wrangler.jsonc
+supabase
+site
+build.py
+*.md
