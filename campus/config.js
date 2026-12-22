@@ -7,7 +7,7 @@ window.CAMPUS_CONFIG = {
   // Dominio "interno" para convertir el usuario del alumno en un email (no recibe correos).
   emailDomain: "alumnos.escueladeconductoresclaudio.com",
   // Enlace de Neocita para anotarse a la próxima clase.
-  neocitaUrl: "https://www.neocita.com/claudioescueladeconductores.",
+  neocitaUrl: "https://www.neocita.com/claudioescueladeconductores",
   // Solo modo demo: muestra las cuentas de prueba en el login. Se ignora con Supabase.
   demoHints: false,
   sessionHours: 8
