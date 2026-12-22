@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /campus/
+Sitemap: https://escueladeconductoresclaudio.com.ar/sitemap.xml
