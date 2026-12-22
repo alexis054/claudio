@@ -1,0 +1,329 @@
+# Genera las páginas públicas (MPA) con encabezado y pie compartidos.
+import html, pathlib
+ROOT = pathlib.Path(__file__).parent
+
+CFG = dict(
+    name="Escuela de Conductores Claudio",
+    wa_number="5493487000000",           # PLACEHOLDER: reemplazar por el número real (solo dígitos, con 549 + código de área)
+    phone_display="(03487) 00-0000",     # PLACEHOLDER
+    contact_name="Claudio González",
+    contact_role="Analista en Seguridad Vial (UTN)",
+    instagram="https://www.instagram.com/escueladeconductoresclaudio/",
+    facebook="https://www.facebook.com/p/Escuela-de-conductores-Claudio-100063590979763/",
+    domain="https://escueladeconductoresclaudio.com.ar",
+)
+WA = "https://wa.me/%s?text=%s" % (CFG["wa_number"], "Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20los%20cursos%20de%20manejo.")
+
+ICON = dict(
+ wa='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.25-1.5A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.1.89.9-3.02-.2-.31A8.2 8.2 0 1 1 12.04 20.1Zm4.5-6.15c-.25-.12-1.46-.72-1.69-.8-.23-.08-.39-.12-.56.12-.16.25-.64.8-.78.97-.14.16-.29.18-.54.06a6.7 6.7 0 0 1-3.32-2.9c-.25-.43.25-.4.72-1.33.08-.16.04-.31-.02-.43-.06-.12-.56-1.35-.77-1.85-.2-.48-.4-.42-.56-.42h-.47c-.16 0-.43.06-.66.31-.23.25-.86.84-.86 2.05s.88 2.38 1 2.55c.12.16 1.73 2.64 4.2 3.7 1.55.67 2.16.73 2.94.61.47-.07 1.46-.6 1.66-1.17.2-.58.2-1.07.14-1.17-.06-.1-.23-.16-.47-.28Z"/></svg>',
+ car='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h14M4 16v-4l2-5h12l2 5v4M4 16v2h3v-2M17 16v2h3v-2"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/></svg>',
+ book='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M19 19v2H6"/></svg>',
+ key='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></svg>',
+ shield='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>',
+ ig='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width:1.25rem;height:1.25rem"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
+ fb='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:1.25rem;height:1.25rem"><path d="M13.5 21v-7.5H16l.5-3h-3V8.6c0-.9.3-1.6 1.6-1.6h1.5V4.3c-.3 0-1.2-.1-2.2-.1-2.3 0-3.9 1.4-3.9 4v2.3H7.9v3h2.6V21h3Z"/></svg>',
+)
+
+NAV = [("clases.html","Clases prácticas"),("examen.html","Cómo rendir"),("faq.html","Preguntas"),("contacto.html","Contacto")]
+
+def head(title, desc, page):
+    return f'''<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{html.escape(title)}</title>
+<meta name="description" content="{html.escape(desc)}">
+<meta name="theme-color" content="#101010">
+<link rel="canonical" href="{CFG['domain']}/{'' if page=='index.html' else page}">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:title" content="{html.escape(title)}">
+<meta property="og:description" content="{html.escape(desc)}">
+<meta property="og:image" content="{CFG['domain']}/assets/logo.png">
+<meta property="og:locale" content="es_AR">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Lilita+One&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+'''
+
+def header(page):
+    items = "".join(
+        f'<li><a href="{h}"{" aria-current=\"page\"" if h==page else ""}>{t}</a></li>' for h,t in NAV)
+    return f'''<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html" aria-label="{CFG['name']}, inicio">
+      <img src="assets/logo-320.png" alt="" width="46" height="46">
+      <span><small>Escuela de conductores</small>Claudio</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+    <nav class="site-nav" id="menu" aria-label="Principal">
+      <ul>{items}</ul>
+      <a class="btn btn-primary" href="campus/index.html">Campus virtual</a>
+    </nav>
+  </div>
+</header>
+<main id="contenido" tabindex="-1">
+'''
+
+def footer():
+    return f'''</main>
+<a class="wa-float" href="{WA}" target="_blank" rel="noopener"><span>WhatsApp</span>{ICON['wa']}<span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand"><img src="assets/logo-320.png" alt="" width="72" height="72"><p>Escuela de Conductores Claudio.<br>Zárate, Buenos Aires.<br>Clases de 8 a 20 h.</p></div>
+      </div>
+      <nav aria-label="Secundario">
+        <h2>Sitio</h2>
+        <ul>
+          <li><a href="clases.html">Clases prácticas</a></li>
+          <li><a href="examen.html">Cómo rendir el examen</a></li>
+          <li><a href="faq.html">Preguntas frecuentes</a></li>
+          <li><a href="campus/index.html">Campus virtual</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h2>Seguinos</h2>
+        <ul>
+          <li><a href="{CFG['instagram']}" target="_blank" rel="noopener">{ICON['ig']}&nbsp;Instagram</a></li>
+          <li><a href="{CFG['facebook']}" target="_blank" rel="noopener">{ICON['fb']}&nbsp;Facebook</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="footer-legal">Miembro de la Asociación Bonaerense de Escuelas de Conductores. © 2026 Escuela de Conductores Claudio.</p>
+  </div>
+</footer>
+<script src="js/site.js" defer></script>
+</body>
+</html>
+'''
+
+def page(fname, title, desc, body):
+    (ROOT/fname).write_text(head(title, desc, fname) + header(fname) + body + footer(), encoding="utf-8")
+
+wa_btn = f'<a class="btn btn-whatsapp" href="{WA}" target="_blank" rel="noopener">{ICON["wa"]}Consultar por WhatsApp<span class="visually-hidden"> (se abre en otra pestaña)</span></a>'
+
+# ---------- INICIO ----------
+page("index.html", "Escuela de Conductores Claudio | Clases de manejo en Zárate desde 1994",
+ "Clases de manejo en autos doble comando en Zárate. Formamos conductores desde 1994. Campus virtual para alumnos y alquiler de vehículo para el examen.",
+ f'''<section class="hero">
+  <div class="container">
+    <div>
+      <p class="hero-eyebrow">Desde 1994 en Zárate</p>
+      <h1>Más de 30 años enseñando a manejar a <em>Zárate</em></h1>
+      <p class="lead">Clases prácticas en autos doble comando, con instructores que forman conductores desde 1994.</p>
+      <div class="hero-actions">
+        {wa_btn}
+        <a class="btn btn-outline" href="clases.html">Ver los cursos</a>
+      </div>
+    </div>
+    <img class="hero-logo" src="assets/logo.png" alt="Logo de la Escuela de Conductores Claudio: un volante con el nombre de la escuela" width="384" height="384">
+  </div>
+</section>
+<hr class="road-line">
+
+<section class="section" aria-labelledby="trayectoria">
+  <div class="container grid" style="gap:var(--space-7)">
+    <div class="section-head" style="margin:0"><h2 id="trayectoria">Nuestra trayectoria</h2></div>
+    <ol class="timeline">
+      <li><span class="year">1994</span><p>Abrimos la escuela en Zárate para formar conductores seguros.</p></li>
+      <li><span class="year">2016</span><p>Dictamos el curso obligatorio de educación vial, con simulador de conducción y gafas que reproducen los efectos del alcohol.</p></li>
+      <li><span class="year">Hoy</span><p>Autos doble comando, campus virtual para alumnos y alquiler de vehículo para el examen.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="cursos">
+  <div class="container">
+    <div class="section-head"><h2 id="cursos">Dos cursos de manejo</h2></div>
+    <div class="grid grid-2">
+      <article class="course">
+        <p class="course-count">6<small>clases</small></p>
+        <p class="for">Para quienes ya manejaron antes.</p>
+        <a class="btn btn-outline" href="clases.html#curso-6">Ver detalle</a>
+      </article>
+      <article class="course is-featured">
+        <p class="course-count" style="color:var(--color-text)">10<small>clases</small></p>
+        <p class="for">Para quienes empiezan desde cero.</p>
+        <a class="btn btn-outline" href="clases.html#curso-10">Ver detalle</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="beneficios">
+  <div class="container">
+    <div class="section-head"><h2 id="beneficios">Qué incluye estudiar con nosotros</h2></div>
+    <div class="grid grid-3">
+      <article class="card"><span class="icon">{ICON['book']}</span><h3>Campus virtual</h3><p>Acceso permanente a material teórico, complementario a las clases, y a una sección de mecánica básica para el mantenimiento diario del auto.</p></article>
+      <article class="card"><span class="icon">{ICON['key']}</span><h3>Vehículo para el examen</h3><p>Alquilamos el auto para que rindas el examen práctico en el que practicaste.</p></article>
+      <article class="card"><span class="icon">{ICON['shield']}</span><h3>Asociación Bonaerense</h3><p>Somos parte de la Asociación Bonaerense de Escuelas de Conductores.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-inverse" aria-labelledby="cta">
+  <div class="container grid grid-2" style="align-items:center">
+    <div><h2 id="cta">Consultá e inscribite</h2><p style="margin-top:var(--space-3);color:#D6D4CF">Hablá con Claudio González. También podés pedir una clase de prueba.</p></div>
+    <div class="contact-actions">{wa_btn}<a class="btn btn-outline" style="color:#fff;border-color:#fff" href="contacto.html">Ver contacto</a></div>
+  </div>
+</section>
+''')
+
+# ---------- CLASES ----------
+page("clases.html", "Clases prácticas de manejo | Escuela de Conductores Claudio",
+ "Cursos de 6 y 10 clases en autos doble comando. Maniobras, cruce de esquinas y manejo en tránsito real. Horarios de 8 a 20.",
+ f'''<section class="page-title"><div class="container"><h1>Clases prácticas</h1><p>Todas las clases son en autos doble comando, en calle y con tránsito real.</p></div></section>
+<hr class="road-line">
+<section class="section" aria-labelledby="cursos">
+  <div class="container">
+    <div class="section-head"><h2 id="cursos">Elegí tu curso</h2></div>
+    <div class="grid grid-2">
+      <article class="course" id="curso-6">
+        <p class="course-count">6<small>clases</small></p>
+        <h3>Para alumnos con experiencia</h3>
+        <p>Si ya manejás y necesitás pulir técnica, ganar seguridad en el tránsito y prepararte para el examen.</p>
+        {wa_btn}
+      </article>
+      <article class="course is-featured" id="curso-10">
+        <p class="course-count" style="color:var(--color-text)">10<small>clases</small></p>
+        <h3>Para alumnos sin experiencia</h3>
+        <p>Si nunca manejaste. Vas de los controles básicos del auto hasta circular por la ciudad.</p>
+        {wa_btn}
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="contenido-clases">
+  <div class="container grid grid-2" style="gap:var(--space-7)">
+    <div>
+      <h2 id="contenido-clases">Qué practicás</h2>
+      <ul class="checklist" style="margin-top:var(--space-5)">
+        <li>Maniobras de estacionamiento</li>
+        <li>Cruce de esquinas</li>
+        <li>Manejo en tránsito</li>
+        <li>Y otras situaciones que el examen y la calle exigen</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="icon">{ICON['car']}</span>
+      <h3>Vehículos doble comando</h3>
+      <p>El instructor tiene pedales propios y puede frenar en cualquier momento. Aprendés con el control de alguien que sabe.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="horarios">
+  <div class="container grid grid-2" style="gap:var(--space-7)">
+    <div><h2 id="horarios">Horarios</h2><p style="margin-top:var(--space-3);font-size:var(--text-lg)">Clases de <strong>8 a 20 h</strong>. Coordinás el horario con la escuela.</p></div>
+    <div class="card"><span class="icon">{ICON['key']}</span><h3>Alquiler de vehículo para el examen</h3><p>Rendí con el auto que ya conocés. Consultá disponibilidad.</p></div>
+  </div>
+</section>
+''')
+
+# ---------- EXAMEN ----------
+page("examen.html", "Cómo anotarse al examen de conducir | Escuela de Conductores Claudio",
+ "Pasos para obtener la licencia de conducir por primera vez en la provincia de Buenos Aires: curso de educación vial, turno, psicofísico, examen teórico y práctico.",
+ f'''<section class="page-title"><div class="container"><h1>Cómo rendir el examen de conducir</h1><p>El trámite se hace en el Centro Emisor de Licencias de tu municipio.</p></div></section>
+<hr class="road-line">
+<section class="section" aria-labelledby="pasos">
+  <div class="container">
+    <div class="section-head"><h2 id="pasos">Primera licencia, paso a paso</h2></div>
+    <ol class="steps">
+      <li><div><h3>Curso de educación vial</h3><p>Es obligatorio para quienes sacan la licencia por primera vez. Te dan una constancia de asistencia.</p></div></li>
+      <li><div><h3>Sacá turno en el Centro Emisor</h3><p>Corresponde al municipio que figura en el domicilio de tu DNI. Antes verificá que no tengas infracciones de tránsito impagas y pagá el CENAT.</p></div></li>
+      <li><div><h3>Examen psicofísico</h3><p>Se rinde en el Centro Emisor el día del turno.</p></div></li>
+      <li><div><h3>Examen teórico</h3><p>Evalúa los contenidos del curso de educación vial. Es eliminatorio. En el campus tenés autocuestionarios para practicar.</p></div></li>
+      <li><div><h3>Examen práctico</h3><p>Una prueba de manejo que evalúa tu idoneidad conductiva: maniobras, estacionamiento y reacción ante imprevistos.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="requisitos">
+  <div class="container grid grid-2" style="gap:var(--space-7)">
+    <div>
+      <h2 id="requisitos">Antes de ir</h2>
+      <ul class="checklist" style="margin-top:var(--space-5)">
+        <li>DNI con domicilio en el municipio donde tramitás</li>
+        <li>Comprobante de pago del CENAT</li>
+        <li>Libre deuda de infracciones</li>
+        <li>Con 17 años: autorización de ambos padres, certificada ante Juez de Paz o escribano</li>
+      </ul>
+    </div>
+    <div class="note">
+      <p><strong>Licencia de principiante.</strong> Tu primera licencia tiene condición de principiante durante 6 meses.</p>
+      <p style="margin-top:var(--space-3)">Los requisitos y costos los fija cada municipio. Confirmalos en el Centro Emisor antes de ir. Fuente: <a href="https://www.gba.gob.ar/seguridadvial/licencias_de_conducir" target="_blank" rel="noopener">Seguridad Vial, Provincia de Buenos Aires<span class="visually-hidden"> (se abre en otra pestaña)</span></a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section-inverse" aria-labelledby="alquiler">
+  <div class="container grid grid-2" style="align-items:center">
+    <div><h2 id="alquiler">Alquilamos el vehículo para el examen</h2><p style="margin-top:var(--space-3);color:#D6D4CF">Rendí con un auto que ya manejaste en las clases.</p></div>
+    <div class="contact-actions">{wa_btn}</div>
+  </div>
+</section>
+''')
+
+# ---------- FAQ ----------
+FAQ = [
+ ("¿Puedo pagar el curso de 6 clases y pasarme después al de 10 abonando la diferencia?", "<strong>No.</strong> Cada curso se contrata de forma independiente. Si dudás cuál te corresponde, consultanos antes de inscribirte."),
+ ("¿Puedo ir acompañado a las clases?", "<strong>No.</strong> Un acompañante genera distracciones y le quita atención al alumno y al instructor."),
+ ("¿Con 6 clases ya puedo salir a manejar solo?", "<strong>Depende.</strong> Influyen tu experiencia previa y tu estado de ánimo. El instructor te dice cuándo estás listo."),
+ ("¿Las clases pueden ser en un lugar cerrado?", "<strong>No.</strong> Para aprender a manejar necesitás interactuar con otros vehículos, y eso solo pasa en la calle."),
+ ("¿Al terminar el curso me entregan el registro?", "<strong>No.</strong> La licencia solo la emiten los centros emisores de licencias, que dependen de los municipios. La escuela te prepara para rendir el examen ahí."),
+ ("¿A qué edad puedo empezar a practicar?", "<strong>6 meses antes de cumplir 17 años.</strong>"),
+ ("¿Puedo tomar una clase de prueba?", "<strong>Sí.</strong> Consultanos por WhatsApp para coordinarla."),
+ ("¿Puedo cancelar el curso una vez iniciado?", "<strong>No.</strong> Una vez comenzado, el curso no tiene cancelación."),
+]
+items = "".join(f'<details><summary>{q}</summary><div class="answer"><p>{a}</p></div></details>' for q,a in FAQ)
+import json
+ld = json.dumps({"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a.replace("<strong>","").replace("</strong>","")}} for q,a in FAQ]}, ensure_ascii=False)
+page("faq.html", "Preguntas frecuentes | Escuela de Conductores Claudio",
+ "Respuestas sobre los cursos de manejo: cambio de curso, acompañantes, edad mínima, clase de prueba, cancelación y licencia.",
+ f'''<section class="page-title"><div class="container"><h1>Preguntas frecuentes</h1></div></section>
+<hr class="road-line">
+<section class="section">
+  <div class="container"><div class="faq" style="max-width:48rem">{items}</div>
+  <div class="contact-actions" style="margin-top:var(--space-6)">{wa_btn}</div></div>
+</section>
+<script type="application/ld+json">{ld}</script>
+''')
+
+# ---------- CONTACTO ----------
+page("contacto.html", "Contacto e inscripción | Escuela de Conductores Claudio",
+ "Escribinos por WhatsApp para consultas e inscripción a los cursos de manejo. Claudio González, analista en seguridad vial.",
+ f'''<section class="page-title"><div class="container"><h1>Contacto e inscripción</h1><p>Escribinos para consultar por los cursos, pedir una clase de prueba o inscribirte.</p></div></section>
+<hr class="road-line">
+<section class="section">
+  <div class="container grid grid-2" style="gap:var(--space-7);align-items:start">
+    <div class="contact-card">
+      <dl>
+        <div><dt>Contacto</dt><dd>{CFG['contact_name']}<small>{CFG['contact_role']}</small></dd></div>
+        <div><dt>Teléfono / WhatsApp</dt><dd><span class="placeholder">{CFG['phone_display']}</span></dd></div>
+        <div><dt>Horario de clases</dt><dd>De 8 a 20 h</dd></div>
+        <div><dt>Ciudad</dt><dd>Zárate, Buenos Aires</dd></div>
+      </dl>
+      <div class="contact-actions">{wa_btn}</div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:var(--text-xl)">¿Ya sos alumno?</h2>
+      <p>Ingresá al campus con el usuario y la contraseña que te dio la escuela.</p>
+      <a class="btn btn-primary" style="align-self:flex-start" href="campus/index.html">Ir al campus virtual</a>
+      <hr style="border:0;border-top:1px solid var(--color-border);width:100%;margin:var(--space-2) 0">
+      <p><strong>Redes</strong></p>
+      <div class="contact-actions"><a class="btn btn-ghost" href="{CFG['instagram']}" target="_blank" rel="noopener">{ICON['ig']}Instagram</a><a class="btn btn-ghost" href="{CFG['facebook']}" target="_blank" rel="noopener">{ICON['fb']}Facebook</a></div>
+    </div>
+  </div>
+</section>
+''')
+print("páginas generadas")
