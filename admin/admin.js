@@ -1,0 +1,326 @@
+(function () {
+  'use strict';
+  var API = window.API, CFG = window.CAMPUS_CONFIG, root = document.getElementById('root');
+  var me = null;
+
+  /* ---------- utilidades ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var DAY = 864e5;
+  function daysAgo(iso) { return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / DAY) : null; }
+  function rel(iso) { var d = daysAgo(iso); if (d === null) return 'Nunca'; if (d <= 0) return 'Hoy'; if (d === 1) return 'Ayer'; return 'Hace ' + d + ' días'; }
+  function fdate(iso) { return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' }); }
+  var toastT;
+  function toast(msg, err) { var t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast is-on' + (err ? ' is-err' : ''); clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, 3800); }
+  function genPass() { var set = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(10); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (n) { return set[n % set.length]; }).join(''); }
+  function slug(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, ''); }
+  function copy(text) { return (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copiado'); }, function () { toast('No se pudo copiar. Seleccioná el texto y copialo.', true); }); }
+
+  var CATS = { manual: ['Manual del conductor', 'pdf'], leyes: ['Leyes de tránsito', 'pdf'], investigacion: ['Investigación', 'pdf'], 'videos-maniobras': ['Videos: maniobras', 'video'], 'videos-transito': ['Videos: tránsito', 'video'], 'videos-mecanica': ['Videos: mecánica', 'video'], recomendaciones: ['Recomendaciones (ítem de checklist)', 'text'] };
+
+  /* ---------- diálogos ---------- */
+  function dialog(html, onOpen) {
+    var d = document.createElement('dialog'); d.innerHTML = '<div class="dlg">' + html + '</div>';
+    document.body.appendChild(d);
+    d.addEventListener('close', function () { d.remove(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    d.showModal(); if (onOpen) onOpen(d); return d;
+  }
+  function confirmDlg(title, text, label, danger) {
+    return new Promise(function (res) {
+      var d = dialog('<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="dlg-actions"><button class="btn btn-ghost" value="no">Cancelar</button><button class="btn btn-primary" value="yes">' + esc(label) + '</button></div>', function (d) {
+        d.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { d._r = b.value === 'yes'; d.close(); }); });
+      });
+      d.addEventListener('close', function () { res(!!d._r); });
+    });
+  }
+  function formDlg(title, body, submitLabel, onSubmit, onOpen) {
+    return dialog('<h2>' + esc(title) + '</h2><form id="dlg-form" novalidate>' + body + '<div id="dlg-err" role="alert"></div><div class="dlg-actions" style="margin-top:var(--space-4)"><button class="btn btn-ghost" type="button" data-cancel>Cancelar</button><button class="btn btn-primary" type="submit">' + esc(submitLabel) + '</button></div></form>', function (d) {
+      var f = d.querySelector('form'), err = d.querySelector('#dlg-err');
+      d.querySelector('[data-cancel]').addEventListener('click', function () { d.close(); });
+      f.addEventListener('submit', function (e) {
+        e.preventDefault(); err.innerHTML = ''; var b = f.querySelector('[type=submit]'); b.disabled = true;
+        Promise.resolve().then(function () { return onSubmit(f, d); }).then(function (r) { if (r !== false) d.close(); b.disabled = false; }, function (x) { err.innerHTML = '<p class="error">' + esc(x.message) + '</p>'; b.disabled = false; });
+      });
+      if (onOpen) onOpen(f, d);
+      var first = f.querySelector('input:not([type=hidden]),select,textarea'); if (first) first.focus();
+    });
+  }
+  function field(id, label, extra, hint) { return '<div class="field"><label for="' + id + '">' + esc(label) + '</label>' + extra + (hint ? '<span class="hint">' + esc(hint) + '</span>' : '') + '</div>'; }
+
+  /* ---------- login ---------- */
+  function renderLogin(msg) {
+    document.title = 'Ingresar | Administración';
+    root.innerHTML = '<main class="login" id="main"><form class="login-card" id="lf" novalidate><img src="../assets/logo-320.png" alt="Escuela de Conductores Claudio" width="112" height="112"><h1>Administración</h1>' +
+      '<div role="alert">' + (msg ? '<p class="error">' + esc(msg) + '</p>' : '') + '<div id="le"></div></div>' +
+      '<div class="field"><label for="u">Email</label><input id="u" name="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>' +
+      '<div class="field"><label for="p">Contraseña</label><div class="pw-wrap"><input id="p" name="p" type="password" autocomplete="current-password" required><button class="pw-toggle" type="button" aria-controls="p" aria-pressed="false">Mostrar</button></div></div>' +
+      '<button class="btn btn-primary" type="submit">Ingresar</button>' +
+      (API.mode === 'demo' && CFG.demoHints ? '<p class="demo-hint"><strong>Modo demo.</strong> ' + API.hints[1] + '</p>' : '') +
+      '<p class="back-link"><a href="../index.html">Volver al sitio</a></p></form></main>';
+    var f = document.getElementById('lf'), tg = f.querySelector('.pw-toggle'), pw = f.p;
+    tg.addEventListener('click', function () { var s = pw.type === 'password'; pw.type = s ? 'text' : 'password'; tg.textContent = s ? 'Ocultar' : 'Mostrar'; tg.setAttribute('aria-pressed', String(s)); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var le = document.getElementById('le'); le.innerHTML = '';
+      if (!f.u.value.trim() || !pw.value) { le.innerHTML = '<p class="error">Completá email y contraseña.</p>'; return; }
+      var b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Verificando…';
+      API.signIn(f.u.value, pw.value).then(function (p) {
+        if (p.role !== 'admin') return API.signOut().then(function () { throw new Error('Esta cuenta no tiene acceso de administrador.'); });
+        start(p);
+      }).catch(function (x) { b.disabled = false; b.textContent = 'Ingresar'; le.innerHTML = '<p class="error">' + esc(x.message) + '</p>'; pw.value = ''; pw.focus(); });
+    });
+    f.u.focus();
+  }
+
+  /* ---------- shell ---------- */
+  var ROUTES = { panel: 'Panel', alumnos: 'Alumnos', contenido: 'Contenido', preguntas: 'Preguntas' };
+  function routeId() { var h = location.hash.slice(1); return ROUTES[h] ? h : 'panel'; }
+  function start(p) {
+    me = p;
+    root.innerHTML = '<div class="shell"><aside class="sidebar" id="sidebar" aria-label="Menú de administración"><a class="sidebar-brand" href="#panel"><img src="../assets/logo-320.png" alt="" width="44" height="44">Administración</a><nav aria-label="Administración"><ul id="nav"></ul></nav></aside>' +
+      '<div class="scrim" id="scrim" hidden></div><div class="shell-body"><header class="topbar"><button class="btn btn-outline btn-sm menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menú</button>' +
+      '<div class="topbar-actions" style="margin-left:auto"><a class="btn btn-ghost btn-sm" href="../campus/index.html">Ver campus</a><button class="btn btn-ghost btn-sm" id="out" type="button">Salir</button></div></header>' +
+      '<main class="campus-main" id="main" tabindex="-1"><div id="view"></div></main></div></div>';
+    var sb = document.getElementById('sidebar'), sc = document.getElementById('scrim'), mb = document.getElementById('menu-btn');
+    function drawer(o) { sb.classList.toggle('is-open', o); sc.hidden = !o; mb.setAttribute('aria-expanded', String(o)); if (o) sb.querySelector('a').focus(); }
+    mb.addEventListener('click', function () { drawer(mb.getAttribute('aria-expanded') !== 'true'); });
+    sc.addEventListener('click', function () { drawer(false); mb.focus(); });
+    document.getElementById('nav').addEventListener('click', function (e) { if (e.target.closest('a')) drawer(false); });
+    document.getElementById('out').addEventListener('click', function () { API.signOut().then(function () { location.hash = ''; renderLogin(); }); });
+    window.addEventListener('hashchange', route); route(true);
+  }
+  function skeleton() { return '<div class="view-head"><div class="sk sk-title"></div></div><div class="kpis">' + [1, 2, 3, 4].map(function () { return '<div class="sk sk-block" style="height:5rem"></div>'; }).join('') + '</div><div class="sk sk-block" style="height:12rem"></div>'; }
+  var token = 0;
+  function route(first) {
+    var id = routeId(), view = document.getElementById('view'); if (!view) return;
+    document.getElementById('nav').innerHTML = Object.keys(ROUTES).map(function (k) { return '<li><a class="nav-link" href="#' + k + '"' + (k === id ? ' aria-current="page"' : '') + '>' + ROUTES[k] + '</a></li>'; }).join('');
+    document.title = ROUTES[id] + ' | Administración';
+    var my = ++token; view.setAttribute('aria-busy', 'true'); view.innerHTML = skeleton();
+    VIEWS[id]().then(function (html) {
+      if (my !== token) return; view.removeAttribute('aria-busy'); view.innerHTML = html.html; if (html.bind) html.bind(view);
+      if (first !== true) { var h = document.getElementById('view-title'); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+    }).catch(function (x) { if (my !== token) return; view.removeAttribute('aria-busy'); view.innerHTML = '<div class="view-head"><h1 id="view-title" tabindex="-1">No se pudo cargar</h1><p>' + esc(x.message) + '</p></div><button class="btn btn-primary" onclick="location.reload()">Reintentar</button>'; });
+  }
+  function refresh() { route(true); }
+  function head(t, d, action) { return '<div class="view-head"><h1 id="view-title" tabindex="-1">' + esc(t) + '</h1>' + (d ? '<p>' + esc(d) + '</p>' : '') + (action || '') + '</div>'; }
+
+  /* ---------- estadísticas ---------- */
+  function stats(d) {
+    var byUser = {}; d.attempts.forEach(function (a) { (byUser[a.user_id] = byUser[a.user_id] || []).push(a); });
+    var vUser = {}; d.views.forEach(function (v) { vUser[v.user_id] = (vUser[v.user_id] || 0) + 1; });
+    function avg(list) { if (!list || !list.length) return null; var s = 0, t = 0; list.forEach(function (a) { s += a.score; t += a.total; }); return Math.round(100 * s / t); }
+    return { byUser: byUser, vUser: vUser, avg: avg };
+  }
+
+  /* ---------- vistas ---------- */
+  var VIEWS = {
+    panel: function () {
+      return API.dashboard().then(function (d) {
+        var s = stats(d), act = d.students.filter(function (x) { return x.active; });
+        var w7 = act.filter(function (x) { var k = daysAgo(x.last_seen); return k !== null && k <= 7; }).length;
+        var overall = s.avg(d.attempts);
+        var c6 = act.filter(function (x) { return x.course === '6'; }).length, c10 = act.filter(function (x) { return x.course === '10'; }).length, mx = Math.max(c6, c10, 1);
+        var inactive = act.filter(function (x) { var k = daysAgo(x.last_seen); return k === null || k > 14; }).sort(function (a, b) { return (daysAgo(b.last_seen) || 999) - (daysAgo(a.last_seen) || 999); }).slice(0, 6);
+        var counts = {}; d.views.forEach(function (v) { counts[v.item_id] = (counts[v.item_id] || 0) + 1; });
+        var top = d.content.filter(function (c) { return counts[c.id]; }).sort(function (a, b) { return counts[b.id] - counts[a.id]; }).slice(0, 5);
+        var names = {}; d.students.forEach(function (x) { names[x.id] = x.full_name || x.username; });
+        var last = d.attempts.slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).slice(0, 6);
+        var html = head('Panel') +
+          '<div class="kpis"><div class="kpi"><span class="n">' + act.length + '</span><span class="l">Alumnos activos</span></div>' +
+          '<div class="kpi"><span class="n">' + w7 + '</span><span class="l">Ingresaron en 7 días</span></div>' +
+          '<div class="kpi"><span class="n">' + (overall === null ? '–' : overall + '%') + '</span><span class="l">Promedio en autocuestionarios</span></div>' +
+          '<div class="kpi"><span class="n">' + d.attempts.length + '</span><span class="l">Intentos realizados</span></div></div>' +
+          '<div class="dash-grid">' +
+          '<section class="box" aria-labelledby="h1"><h2 id="h1">Alumnos por curso</h2>' +
+          '<div class="bar"><span>10 clases</span><i><b style="width:' + (100 * c10 / mx) + '%"></b></i><span>' + c10 + '</span></div>' +
+          '<div class="bar alt"><span>6 clases</span><i><b style="width:' + (100 * c6 / mx) + '%"></b></i><span>' + c6 + '</span></div></section>' +
+          '<section class="box" aria-labelledby="h2"><h2 id="h2">Sin ingresar hace más de 14 días</h2>' + (inactive.length ? '<ul class="rows">' + inactive.map(function (x) { return '<li><span>' + esc(x.full_name || x.username) + '</span><small>' + rel(x.last_seen) + '</small></li>'; }).join('') + '</ul>' : '<p class="empty">Todos ingresaron recientemente.</p>') + '</section>' +
+          '<section class="box" aria-labelledby="h3"><h2 id="h3">Contenido más visto</h2>' + (top.length ? '<ul class="rows">' + top.map(function (c) { return '<li><span>' + esc(c.title) + '</span><small>' + counts[c.id] + ' vistas</small></li>'; }).join('') + '</ul>' : '<p class="empty">Todavía no hay visitas.</p>') + '</section>' +
+          '<section class="box" aria-labelledby="h4"><h2 id="h4">Últimos autocuestionarios</h2>' + (last.length ? '<ul class="rows">' + last.map(function (a) { return '<li><span>' + esc(names[a.user_id] || 'Alumno') + '</span><small>' + a.score + '/' + a.total + ' · ' + fdate(a.created_at) + '</small></li>'; }).join('') + '</ul>' : '<p class="empty">Todavía no hay intentos.</p>') + '</section></div>';
+        return { html: html };
+      });
+    },
+
+    alumnos: function () {
+      return API.dashboard().then(function (d) {
+        var s = stats(d), list = d.students;
+        function rows(q) {
+          q = (q || '').trim().toLowerCase();
+          var l = list.filter(function (x) { return !q || (x.full_name + ' ' + x.username).toLowerCase().indexOf(q) > -1; });
+          if (!l.length) return '<tr><td colspan="7" class="empty">' + (list.length ? 'Ningún alumno coincide con la búsqueda.' : 'Todavía no cargaste alumnos. Usá "Nuevo alumno".') + '</td></tr>';
+          return l.map(function (x) {
+            var av = s.avg(s.byUser[x.id]), k = daysAgo(x.last_seen);
+            return '<tr data-id="' + esc(x.id) + '"><td class="name"><strong>' + esc(x.full_name || '(sin nombre)') + '</strong><small>' + esc(x.username) + '</small></td>' +
+              '<td>' + (x.course ? x.course + ' clases' : '–') + '</td>' +
+              '<td><span class="badge ' + (x.active ? 'ok' : 'off') + '">' + (x.active ? 'Activo' : 'Desactivado') + '</span></td>' +
+              '<td>' + rel(x.last_seen) + (x.active && (k === null || k > 14) ? ' <span class="badge warn">Inactivo</span>' : '') + '</td>' +
+              '<td>' + (av === null ? '–' : av + '%') + '</td><td>' + (s.vUser[x.id] || 0) + '</td>' +
+              '<td><div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="pw">Contraseña</button><button class="btn btn-ghost btn-xs" data-a="toggle">' + (x.active ? 'Desactivar' : 'Activar') + '</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></td></tr>';
+          }).join('');
+        }
+        var html = head('Alumnos', list.length + ' en total', '<div><button class="btn btn-primary" id="new" type="button">Nuevo alumno</button></div>') +
+          '<div class="toolbar"><div class="field"><label for="q">Buscar</label><input id="q" type="search" placeholder="Nombre o usuario"></div></div>' +
+          '<div class="table-wrap"><table><caption class="visually-hidden">Lista de alumnos</caption><thead><tr><th scope="col">Alumno</th><th scope="col">Curso</th><th scope="col">Estado</th><th scope="col">Último ingreso</th><th scope="col">Promedio</th><th scope="col">Materiales vistos</th><th scope="col">Acciones</th></tr></thead><tbody id="tb">' + rows('') + '</tbody></table></div>';
+        return {
+          html: html, bind: function (v) {
+            v.querySelector('#q').addEventListener('input', function (e) { v.querySelector('#tb').innerHTML = rows(e.target.value); });
+            v.querySelector('#new').addEventListener('click', newStudent);
+            v.querySelector('#tb').addEventListener('click', function (e) {
+              var b = e.target.closest('button[data-a]'); if (!b) return;
+              var st = list.filter(function (x) { return x.id === b.closest('tr').dataset.id; })[0];
+              ({ edit: editStudent, pw: resetPw, toggle: toggleStudent, del: delStudent })[b.dataset.a](st);
+            });
+          }
+        };
+      });
+    },
+
+    contenido: function () {
+      return API.listContentAdmin().then(function (items) {
+        var html = head('Contenido', 'PDF, videos y recomendaciones que ven los alumnos.', '<div><button class="btn btn-primary" id="new" type="button">Agregar contenido</button></div>') +
+          '<div class="toolbar"><div class="field"><label for="cat">Sección</label><select id="cat"><option value="">Todas</option>' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '">' + esc(CATS[k][0]) + '</option>'; }).join('') + '</select></div></div>' +
+          '<div class="table-wrap"><table><caption class="visually-hidden">Contenido del campus</caption><thead><tr><th scope="col">Título</th><th scope="col">Sección</th><th scope="col">Origen</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody id="tb"></tbody></table></div>';
+        function rows(cat) {
+          var l = items.filter(function (i) { return !cat || i.category === cat; });
+          if (!l.length) return '<tr><td colspan="5" class="empty">No hay contenido en esta sección.</td></tr>';
+          return l.map(function (i) {
+            var src = i.kind === 'text' ? '–' : i.url ? 'Enlace' : i.file_path ? 'Archivo' : '<span class="badge warn">Sin cargar</span>';
+            return '<tr data-id="' + esc(i.id) + '"><td class="name"><strong>' + esc(i.title) + '</strong>' + (i.description ? '<small>' + esc(i.description) + '</small>' : '') + '</td><td>' + esc(CATS[i.category][0]) + '</td><td>' + src + '</td><td><span class="badge ' + (i.published ? 'ok' : 'off') + '">' + (i.published ? 'Publicado' : 'Oculto') + '</span></td>' +
+              '<td><div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></td></tr>';
+          }).join('');
+        }
+        return {
+          html: html, bind: function (v) {
+            var tb = v.querySelector('#tb'), sel = v.querySelector('#cat'); tb.innerHTML = rows('');
+            sel.addEventListener('change', function () { tb.innerHTML = rows(sel.value); });
+            v.querySelector('#new').addEventListener('click', function () { contentForm(null, sel.value); });
+            tb.addEventListener('click', function (e) {
+              var b = e.target.closest('button[data-a]'); if (!b) return;
+              var it = items.filter(function (x) { return x.id === b.closest('tr').dataset.id; })[0];
+              if (b.dataset.a === 'edit') contentForm(it);
+              else confirmDlg('Eliminar contenido', '¿Eliminar "' + it.title + '"? Los alumnos dejarán de verlo.', 'Eliminar').then(function (y) { if (y) API.deleteContent(it.id).then(function () { toast('Contenido eliminado'); refresh(); }, function (x) { toast(x.message, true); }); });
+            });
+          }
+        };
+      });
+    },
+
+    preguntas: function () {
+      return API.listQuestionsAdmin().then(function (qs) {
+        var html = head('Preguntas', 'Autocuestionario que ven los alumnos.', '<div><button class="btn btn-primary" id="new" type="button">Nueva pregunta</button></div>') +
+          (qs.length ? '<ul class="res-list">' + qs.map(function (q) {
+            return '<li class="res" data-id="' + esc(q.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + esc(q.question) + '</p><p>Correcta: ' + esc(q.options[q.correct]) + '</p><p><span class="badge ' + (q.published ? 'ok' : 'off') + '">' + (q.published ? 'Publicada' : 'Oculta') + '</span></p></div>' +
+              '<div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></li>';
+          }).join('') + '</ul>' : '<p class="empty">Todavía no hay preguntas. Usá "Nueva pregunta".</p>');
+        return {
+          html: html, bind: function (v) {
+            v.querySelector('#new').addEventListener('click', function () { questionForm(null); });
+            v.addEventListener('click', function (e) {
+              var b = e.target.closest('button[data-a]'); if (!b) return;
+              var q = qs.filter(function (x) { return x.id === b.closest('li').dataset.id; })[0];
+              if (b.dataset.a === 'edit') questionForm(q);
+              else confirmDlg('Eliminar pregunta', '¿Eliminar esta pregunta del autocuestionario?', 'Eliminar').then(function (y) { if (y) API.deleteQuestion(q.id).then(function () { toast('Pregunta eliminada'); refresh(); }, function (x) { toast(x.message, true); }); });
+            });
+          }
+        };
+      });
+    }
+  };
+
+  /* ---------- acciones: alumnos ---------- */
+  function showCred(user, pass, title) {
+    var text = 'Campus: ' + location.origin + location.pathname.replace(/admin\/.*$/, 'campus/') + '\nUsuario: ' + user + '\nContraseña: ' + pass;
+    dialog('<h2>' + esc(title) + '</h2><p>Guardá o enviá estos datos ahora. La contraseña no se vuelve a mostrar.</p><div class="cred"><div>Usuario: <code>' + esc(user) + '</code></div><div>Contraseña: <code>' + esc(pass) + '</code></div></div><div class="dlg-actions"><button class="btn btn-ghost" data-c>Copiar datos</button><button class="btn btn-primary" data-x>Listo</button></div>', function (d) {
+      d.querySelector('[data-c]').addEventListener('click', function () { copy(text); });
+      d.querySelector('[data-x]').addEventListener('click', function () { d.close(); });
+    });
+  }
+  function studentFields(s) {
+    s = s || {};
+    return field('f-name', 'Nombre y apellido', '<input id="f-name" name="full_name" required value="' + esc(s.full_name) + '" autocomplete="off">') +
+      field('f-course', 'Curso', '<select id="f-course" name="course"><option value="10"' + (s.course === '10' ? ' selected' : '') + '>10 clases (sin experiencia)</option><option value="6"' + (s.course === '6' ? ' selected' : '') + '>6 clases (con experiencia)</option></select>') +
+      field('f-phone', 'Teléfono (opcional)', '<input id="f-phone" name="phone" type="tel" value="' + esc(s.phone) + '" autocomplete="off">');
+  }
+  function newStudent() {
+    var pass = genPass();
+    formDlg('Nuevo alumno', studentFields() +
+      field('f-user', 'Usuario', '<input id="f-user" name="username" required autocapitalize="none" spellcheck="false" autocomplete="off">', 'Letras minúsculas, números, punto o guion. Se sugiere desde el nombre.') +
+      field('f-pass', 'Contraseña inicial', '<input id="f-pass" name="password" required minlength="8" value="' + esc(pass) + '" autocomplete="off">', 'Generada automáticamente. Podés cambiarla.'),
+      'Crear alumno', function (f) {
+        var u = f.username.value.trim().toLowerCase();
+        if (!f.full_name.value.trim()) throw new Error('Completá el nombre.');
+        if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw new Error('Usuario inválido: 3 a 30 letras minúsculas, números, punto o guion.');
+        if (f.password.value.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+        return API.createStudent({ username: u, full_name: f.full_name.value.trim(), course: f.course.value, phone: f.phone.value.trim(), password: f.password.value }).then(function () {
+          refresh(); showCred(u, f.password.value, 'Alumno creado');
+        });
+      }, function (f) {
+        var touched = false; f.username.addEventListener('input', function () { touched = true; });
+        f.full_name.addEventListener('input', function () { if (!touched) f.username.value = slug(f.full_name.value); });
+      });
+  }
+  function editStudent(s) {
+    formDlg('Editar alumno', studentFields(s), 'Guardar', function (f) {
+      if (!f.full_name.value.trim()) throw new Error('Completá el nombre.');
+      return API.updateStudent(s.id, { full_name: f.full_name.value.trim(), course: f.course.value, phone: f.phone.value.trim() }).then(function () { toast('Cambios guardados'); refresh(); });
+    });
+  }
+  function resetPw(s) {
+    var pass = genPass();
+    formDlg('Nueva contraseña para ' + (s.full_name || s.username), field('f-pass', 'Contraseña', '<input id="f-pass" name="password" required minlength="8" value="' + esc(pass) + '" autocomplete="off">', 'Mínimo 8 caracteres.'), 'Cambiar contraseña', function (f) {
+      if (f.password.value.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+      return API.resetPassword(s.id, f.password.value).then(function () { showCred(s.username, f.password.value, 'Contraseña actualizada'); });
+    });
+  }
+  function toggleStudent(s) {
+    var on = !s.active;
+    confirmDlg(on ? 'Activar alumno' : 'Desactivar alumno', on ? s.full_name + ' podrá volver a ingresar al campus.' : s.full_name + ' no podrá ingresar al campus. Sus datos se conservan.', on ? 'Activar' : 'Desactivar').then(function (y) { if (y) API.setActive(s.id, on).then(function () { toast(on ? 'Alumno activado' : 'Alumno desactivado'); refresh(); }, function (x) { toast(x.message, true); }); });
+  }
+  function delStudent(s) {
+    confirmDlg('Eliminar alumno', 'Se borra a ' + s.full_name + ' y todo su historial. No se puede deshacer. Si solo querés que no ingrese, desactivalo.', 'Eliminar definitivamente').then(function (y) { if (y) API.deleteStudent(s.id).then(function () { toast('Alumno eliminado'); refresh(); }, function (x) { toast(x.message, true); }); });
+  }
+
+  /* ---------- acciones: contenido y preguntas ---------- */
+  function contentForm(it, presetCat) {
+    var cat = it ? it.category : (presetCat || 'videos-maniobras');
+    formDlg(it ? 'Editar contenido' : 'Agregar contenido',
+      field('c-cat', 'Sección', '<select id="c-cat" name="category">' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (k === cat ? ' selected' : '') + '>' + esc(CATS[k][0]) + '</option>'; }).join('') + '</select>') +
+      field('c-title', 'Título', '<input id="c-title" name="title" required value="' + esc(it && it.title) + '" autocomplete="off">') +
+      '<div id="c-more">' +
+      field('c-desc', 'Descripción', '<textarea id="c-desc" name="description">' + esc(it && it.description) + '</textarea>') +
+      field('c-url', 'Enlace', '<input id="c-url" name="url" type="url" placeholder="https://" value="' + esc(it && it.url) + '" autocomplete="off">', 'Para videos conviene un enlace de YouTube "no listado".') +
+      field('c-file', 'o subir un archivo', '<input id="c-file" name="file" type="file">', it && it.file_path ? 'Archivo actual cargado. Subí otro solo si querés reemplazarlo.' : 'PDF o video (el plan gratuito admite hasta 50 MB por archivo).') +
+      '</div><label class="check"><input type="checkbox" name="published"' + (!it || it.published ? ' checked' : '') + '> Visible para los alumnos</label>',
+      'Guardar', function (f) {
+        var c = f.category.value, kind = CATS[c][1], file = f.file.files[0] || null, url = f.url.value.trim();
+        if (!f.title.value.trim()) throw new Error('Completá el título.');
+        if (kind !== 'text' && !url && !file && !(it && it.file_path)) throw new Error('Agregá un enlace o subí un archivo.');
+        if (file && file.size > 50 * 1024 * 1024) throw new Error('El archivo supera los 50 MB. Subilo a YouTube como "no listado" y pegá el enlace.');
+        return API.saveContent({ id: it && it.id, category: c, kind: kind, title: f.title.value.trim(), description: kind === 'text' ? '' : f.description.value.trim(), url: kind === 'text' ? null : url || null, file_path: it && it.file_path, published: f.published.checked }, file).then(function () { toast('Contenido guardado'); refresh(); });
+      }, function (f) {
+        function sync() { var k = CATS[f.category.value][1]; document.getElementById('c-more').hidden = k === 'text'; f.file.accept = k === 'pdf' ? 'application/pdf' : k === 'video' ? 'video/*' : ''; }
+        f.category.addEventListener('change', sync); sync();
+      });
+  }
+  function questionForm(q) {
+    var opts = q ? q.options : ['', '', '', ''], ok = q ? q.correct : 0;
+    formDlg(q ? 'Editar pregunta' : 'Nueva pregunta',
+      field('q-q', 'Pregunta', '<textarea id="q-q" name="question" required>' + esc(q && q.question) + '</textarea>') +
+      '<fieldset style="border:0;padding:0;margin:var(--space-4) 0 0;display:grid;gap:var(--space-2)"><legend style="font-weight:700;font-size:var(--text-sm);margin-bottom:var(--space-2)">Opciones (marcá la correcta)</legend>' +
+      [0, 1, 2, 3].map(function (i) { return '<div class="opt-row"><input type="radio" name="correct" value="' + i + '" id="r' + i + '" aria-label="Opción ' + (i + 1) + ' es la correcta"' + (i === ok ? ' checked' : '') + '><input id="o' + i + '" name="o' + i + '" aria-label="Opción ' + (i + 1) + '" value="' + esc(opts[i]) + '" autocomplete="off" style="min-height:var(--target-min);padding:var(--space-2) var(--space-3);font:inherit;border:2px solid var(--ink-500);border-radius:var(--radius-sm);width:100%"></div>'; }).join('') + '</fieldset>' +
+      '<div style="margin-top:var(--space-4)">' + field('q-e', 'Explicación de la respuesta', '<textarea id="q-e" name="explanation">' + esc(q && q.explanation) + '</textarea>') + '</div>' +
+      '<label class="check"><input type="checkbox" name="published"' + (!q || q.published ? ' checked' : '') + '> Visible para los alumnos</label>',
+      'Guardar', function (f) {
+        var o = [0, 1, 2, 3].map(function (i) { return f['o' + i].value.trim(); }).filter(Boolean);
+        var correct = +f.correct.value; if (!f.question.value.trim()) throw new Error('Escribí la pregunta.');
+        var all = [0, 1, 2, 3].map(function (i) { return f['o' + i].value.trim(); });
+        if (o.length < 2) throw new Error('Cargá al menos dos opciones.');
+        if (!all[correct]) throw new Error('La opción marcada como correcta está vacía.');
+        // compactar opciones vacías y recalcular el índice de la correcta
+        var idx = 0; for (var i = 0; i < correct; i++) if (all[i]) idx++;
+        return API.saveQuestion({ id: q && q.id, question: f.question.value.trim(), options: o, correct: idx, explanation: f.explanation.value.trim(), published: f.published.checked }).then(function () { toast('Pregunta guardada'); refresh(); });
+      });
+  }
+
+  /* ---------- arranque ---------- */
+  API.getSession().then(function (p) { if (p && p.role === 'admin') start(p); else renderLogin(); }, function () { renderLogin(); });
+})();

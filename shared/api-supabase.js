@@ -1,0 +1,91 @@
+// Conexión real con Supabase. Misma interfaz que api-demo.js.
+(function () {
+  'use strict';
+  var C = window.CAMPUS_CONFIG, BUCKET = 'campus-files';
+  var sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  function fail(e) { var m = (e && (e.message || e.error_description)) || 'Error inesperado.'; return Promise.reject(new Error(m)); }
+  function ok(res) { return res.error ? fail(res.error) : res.data; }
+  function safeName(n) { return n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '-'); }
+
+  function profile() {
+    return sb.auth.getSession().then(function (r) {
+      var s = r.data && r.data.session; if (!s) return null;
+      return sb.from('profiles').select('*').eq('id', s.user.id).single().then(function (p) { return p.error ? null : p.data; });
+    });
+  }
+  function fn(body) {
+    return sb.functions.invoke('admin-users', { body: body }).then(function (r) {
+      if (r.error) {
+        var ctx = r.error.context; if (ctx && ctx.json) return ctx.json().then(function (j) { return fail(new Error(j.error || r.error.message)); }, function () { return fail(r.error); });
+        return fail(r.error);
+      }
+      if (r.data && r.data.error) return fail(new Error(r.data.error));
+      return r.data;
+    });
+  }
+
+  window.API = {
+    mode: 'supabase', hints: [],
+    signIn: function (id, pw) {
+      id = id.trim().toLowerCase();
+      var email = id.indexOf('@') > -1 ? id : id + '@' + C.emailDomain;
+      return sb.auth.signInWithPassword({ email: email, password: pw }).then(function (r) {
+        if (r.error) return fail(new Error('Usuario o contraseña incorrectos. Revisá los datos que te dio la escuela.'));
+        return profile().then(function (p) {
+          if (!p || !p.active) return sb.auth.signOut().then(function () { return fail(new Error('Tu cuenta está desactivada. Consultá en la escuela.')); });
+          return p;
+        });
+      });
+    },
+    getSession: function () { return profile().then(function (p) { return p && p.active ? p : null; }); },
+    signOut: function () { return sb.auth.signOut().then(function () {}); },
+    touch: function () { return sb.rpc('touch_last_seen').then(function () {}); },
+
+    listContent: function (cat) { return sb.from('content_items').select('*').eq('category', cat).eq('published', true).order('sort').order('created_at').then(ok); },
+    openItem: function (item) {
+      sb.from('content_views').insert({ item_id: item.id }).then(function () {});
+      if (item.url) return Promise.resolve(item.url);
+      if (!item.file_path) return Promise.resolve(null);
+      return sb.storage.from(BUCKET).createSignedUrl(item.file_path, 3600).then(function (r) { return r.error ? fail(r.error) : r.data.signedUrl; });
+    },
+    listQuestions: function () { return sb.from('quiz_questions').select('*').eq('published', true).order('created_at').then(ok); },
+    saveAttempt: function (score, total) { return sb.from('quiz_attempts').insert({ score: score, total: total }).then(function (r) { if (r.error) return fail(r.error); }); },
+
+    listStudents: function () { return sb.from('profiles').select('*').eq('role', 'student').order('full_name').then(ok); },
+    createStudent: function (s) { return fn({ action: 'create', username: s.username, password: s.password, full_name: s.full_name, course: s.course, phone: s.phone || '' }); },
+    updateStudent: function (id, patch) { return sb.from('profiles').update(patch).eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
+    resetPassword: function (id, pw) { return fn({ action: 'reset_password', id: id, password: pw }); },
+    setActive: function (id, on) { return fn({ action: 'set_active', id: id, active: on }); },
+    deleteStudent: function (id) { return fn({ action: 'delete', id: id }); },
+
+    listContentAdmin: function () { return sb.from('content_items').select('*').order('category').order('sort').order('created_at').then(ok); },
+    saveContent: function (it, file) {
+      var up = Promise.resolve(it.file_path || null);
+      if (file) {
+        var path = it.category + '/' + Date.now() + '-' + safeName(file.name);
+        up = sb.storage.from(BUCKET).upload(path, file, { upsert: false }).then(function (r) { return r.error ? fail(r.error) : path; });
+      }
+      return up.then(function (path) {
+        var row = { category: it.category, kind: it.kind, title: it.title, description: it.description || '', url: it.url || null, file_path: path, published: !!it.published };
+        var q = it.id ? sb.from('content_items').update(row).eq('id', it.id) : sb.from('content_items').insert(row);
+        return q.then(function (r) { if (r.error) return fail(r.error); return true; });
+      });
+    },
+    deleteContent: function (id) { return sb.from('content_items').delete().eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
+    listQuestionsAdmin: function () { return sb.from('quiz_questions').select('*').order('created_at').then(ok); },
+    saveQuestion: function (q) {
+      var row = { question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: !!q.published };
+      var r = q.id ? sb.from('quiz_questions').update(row).eq('id', q.id) : sb.from('quiz_questions').insert(row);
+      return r.then(function (x) { if (x.error) return fail(x.error); return true; });
+    },
+    deleteQuestion: function (id) { return sb.from('quiz_questions').delete().eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
+    dashboard: function () {
+      return Promise.all([
+        sb.from('profiles').select('*').eq('role', 'student'),
+        sb.from('quiz_attempts').select('*'),
+        sb.from('content_views').select('*'),
+        sb.from('content_items').select('*')
+      ]).then(function (r) { r.forEach(function (x) { if (x.error) throw x.error; }); return { students: r[0].data, attempts: r[1].data, views: r[2].data, content: r[3].data }; }).catch(fail);
+    }
+  };
+})();
