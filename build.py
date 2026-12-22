@@ -4,8 +4,8 @@ ROOT = pathlib.Path(__file__).parent
 
 CFG = dict(
     name="Escuela de Conductores Claudio",
-    wa_number="5493487000000",           # PLACEHOLDER: reemplazar por el número real (solo dígitos, con 549 + código de área)
-    phone_display="(03487) 00-0000",     # PLACEHOLDER
+    wa_number="5493487290003",           # PLACEHOLDER: reemplazar por el número real (solo dígitos, con 549 + código de área)
+    phone_display="(03487)290003",     # PLACEHOLDER
     contact_name="Claudio González",
     contact_role="Analista en Seguridad Vial (UTN)",
     instagram="https://www.instagram.com/escueladeconductoresclaudio/",
