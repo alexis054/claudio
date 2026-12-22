@@ -4,13 +4,13 @@ ROOT = pathlib.Path(__file__).parent
 
 CFG = dict(
     name="Escuela de Conductores Claudio",
-    wa_number="5493487290003",           # PLACEHOLDER: reemplazar por el número real (solo dígitos, con 549 + código de área)
-    phone_display="(03487)290003",     # PLACEHOLDER
+    wa_number="5493487290003",
+    phone_display="(03487) 29-0003",
     contact_name="Claudio González",
     contact_role="Analista en Seguridad Vial (UTN)",
     instagram="https://www.instagram.com/escueladeconductoresclaudio/",
     facebook="https://www.facebook.com/p/Escuela-de-conductores-Claudio-100063590979763/",
-    domain="https://www.escueladeconductoresclaudio.com",
+    domain="https://escueladeconductoresclaudio.com.ar",
 )
 WA = "https://wa.me/%s?text=%s" % (CFG["wa_number"], "Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20los%20cursos%20de%20manejo.")
 
@@ -309,7 +309,7 @@ page("contacto.html", "Contacto e inscripción | Escuela de Conductores Claudio"
     <div class="contact-card">
       <dl>
         <div><dt>Contacto</dt><dd>{CFG['contact_name']}<small>{CFG['contact_role']}</small></dd></div>
-        <div><dt>Teléfono / WhatsApp</dt><dd><span class="placeholder">{CFG['phone_display']}</span></dd></div>
+        <div><dt>Teléfono / WhatsApp</dt><dd>{CFG['phone_display']}</dd></div>
         <div><dt>Horario de clases</dt><dd>De 8 a 20 h</dd></div>
         <div><dt>Ciudad</dt><dd>Zárate, Buenos Aires</dd></div>
       </dl>
