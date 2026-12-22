@@ -70,7 +70,7 @@
       sb.from('content_views').insert({ item_id: item.id }).then(function () {});
       if (item.url) return Promise.resolve(item.url);
       if (!item.file_path) return Promise.resolve(null);
-      return sb.storage.from(BUCKET).createSignedUrl(item.file_path, 3600).then(function (r) { return r.error ? fail(r.error) : r.data.signedUrl; });
+      return sb.storage.from(BUCKET).createSignedUrl(item.file_path, 900).then(function (r) { return r.error ? fail(r.error) : r.data.signedUrl; });
     },
     listQuestions: function () { return sb.from('quiz_questions').select('*').eq('published', true).order('created_at').then(ok); },
     saveAttempt: function (score, total) { return sb.from('quiz_attempts').insert({ score: score, total: total }).then(function (r) { if (r.error) return fail(r.error); }); },
