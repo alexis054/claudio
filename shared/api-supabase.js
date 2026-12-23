@@ -66,11 +66,14 @@
       });
     },
     listContent: function (sectionId) { return sb.from('content_items').select('*').eq('section_id', sectionId).eq('published', true).order('sort').order('created_at').then(ok); },
-    openItem: function (item) {
-      sb.from('content_views').insert({ item_id: item.id }).then(function () {});
+    mediaUrl: function (item) {
       if (item.url) return Promise.resolve(item.url);
       if (!item.file_path) return Promise.resolve(null);
-      return sb.storage.from(BUCKET).createSignedUrl(item.file_path, 900).then(function (r) { return r.error ? fail(r.error) : r.data.signedUrl; });
+      return sb.storage.from(BUCKET).createSignedUrl(item.file_path, 3600).then(function (r) { return r.error ? fail(r.error) : r.data.signedUrl; });
+    },
+    openItem: function (item) {
+      sb.from('content_views').insert({ item_id: item.id }).then(function () {});
+      return this.mediaUrl(item);
     },
     listQuestions: function () { return sb.from('quiz_questions').select('*').eq('published', true).order('created_at').then(ok); },
     saveAttempt: function (score, total) { return sb.from('quiz_attempts').insert({ score: score, total: total }).then(function (r) { if (r.error) return fail(r.error); }); },

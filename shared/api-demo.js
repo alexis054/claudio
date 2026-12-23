@@ -95,6 +95,7 @@
       save(); return wait(true);
     },
     listContent: function (sectionId) { return wait(db().content.filter(function (c) { return c.section_id === sectionId && c.published; }).sort(function (a, b) { return a.sort - b.sort; })); },
+    mediaUrl: function (item) { return Promise.resolve(item.url || null); },
     openItem: function (item) {
       var m = me(); if (m) { db().views.push({ user_id: m.id, item_id: item.id, viewed_at: new Date().toISOString() }); save(); }
       return Promise.resolve(item.url || null);

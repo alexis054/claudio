@@ -130,12 +130,72 @@
     }).join('') + '</ul>';
   }
   var PLAY = '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="3"/><path d="m20 16 13 8-13 8V16Z" fill="currentColor"/></svg>';
+  // Detecta el tipo de enlace: YouTube / Vimeo se incrustan; el resto se reproduce como archivo de video
+  function embedInfo(url) {
+    if (!url) return null; var m;
+    if ((m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/))) return { type: 'iframe', src: 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&rel=0', thumb: 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg', vertical: /shorts\//.test(url) };
+    if ((m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/))) return { type: 'iframe', src: 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1', thumb: null };
+    return { type: 'file' };
+  }
   function videoGrid(items) {
     items.forEach(function (i) { cache[i.id] = i; });
     if (!items.length) return empty('Todavía no hay videos en esta sección.');
     return '<ul class="video-grid">' + items.map(function (it) {
-      return '<li class="video"><div class="thumb" aria-hidden="true">' + PLAY + '</div><div class="body"><h2>' + esc(it.title) + '</h2><p>' + esc(it.description) + '</p><div>' + openBtn(it, 'Ver video') + '</div></div></li>';
+      var playable = it.url || it.file_path;
+      var inner = '<span class="thumb" data-thumb="' + esc(it.id) + '">' + PLAY + '</span><span class="body"><span class="vtitle">' + esc(it.title) + '</span>' + (it.description ? '<span class="vdesc">' + esc(it.description) + '</span>' : '') + '</span>';
+      return '<li class="video">' + (playable ? '<button type="button" class="video-card" data-play="' + esc(it.id) + '" aria-label="Reproducir: ' + esc(it.title) + '">' + inner + '</button>' : '<div class="video-card is-pending">' + inner + '<span class="badge">A cargar</span></div>') + '</li>';
     }).join('') + '</ul>';
+  }
+  // Miniaturas reales: portada de YouTube o primer cuadro del propio video
+  function loadThumbs() {
+    [].forEach.call(document.querySelectorAll('[data-thumb]'), function (el) {
+      var it = cache[el.dataset.thumb]; if (!it) return;
+      var info = embedInfo(it.url);
+      function done(node) { el.insertBefore(node, el.firstChild); el.classList.add('has-img'); }
+      if (info && info.type === 'iframe') {
+        if (!info.thumb) return;
+        var img = new Image(); img.alt = ''; img.loading = 'lazy'; img.onload = function () { done(img); }; img.src = info.thumb; return;
+      }
+      API.mediaUrl(it).then(function (url) {
+        if (!url) return;
+        var v = document.createElement('video'); v.muted = true; v.preload = 'metadata'; v.playsInline = true; v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+        v.addEventListener('loadedmetadata', function () { if (v.videoHeight > v.videoWidth) el.classList.add('portrait'); done(v); });
+        v.src = url + (url.indexOf('#') < 0 ? '#t=0.4' : '');
+      }, function () {});
+    });
+  }
+  // Reproductor dentro de la página (sin pestañas nuevas)
+  var player;
+  function ensurePlayer() {
+    if (player) return player;
+    player = document.createElement('dialog'); player.className = 'player';
+    player.setAttribute('aria-label', 'Reproductor de video');
+    player.innerHTML = '<div class="player-bar"><h2 class="player-title"></h2><button type="button" class="btn btn-ghost btn-sm" data-close>Cerrar</button></div><div class="player-stage"></div>';
+    document.body.appendChild(player);
+    function stop() { player.querySelector('.player-stage').innerHTML = ''; }
+    player.addEventListener('close', stop);
+    player.addEventListener('click', function (e) { if (e.target === player || e.target.closest('[data-close]')) player.close(); });
+    return player;
+  }
+  function playVideo(id, card) {
+    var it = cache[id]; if (!it) return;
+    var d = ensurePlayer(), stage = d.querySelector('.player-stage');
+    d.querySelector('.player-title').textContent = it.title; stage.innerHTML = '<p class="player-msg">Cargando…</p>'; d.classList.remove('is-wide');
+    if (!d.open) d.showModal();
+    if (card) card.disabled = true;
+    API.openItem(it).then(function (url) {
+      if (card) card.disabled = false;
+      if (!url) { stage.innerHTML = '<p class="player-msg">Este video todavía no está disponible.</p>'; return; }
+      var info = embedInfo(it.url);
+      if (info && info.type === 'iframe') {
+        d.classList.toggle('is-wide', !info.vertical);
+        stage.innerHTML = '<iframe src="' + esc(info.src) + '" title="' + esc(it.title) + '" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+        return;
+      }
+      var v = document.createElement('video'); v.controls = true; v.autoplay = true; v.playsInline = true; v.setAttribute('controlsList', 'nodownload');
+      v.addEventListener('error', function () { stage.innerHTML = '<p class="player-msg">No se pudo reproducir. <a href="' + esc(url) + '" target="_blank" rel="noopener">Abrir el enlace</a></p>'; });
+      v.src = url; stage.innerHTML = ''; stage.appendChild(v);
+    }, function (x) { if (card) card.disabled = false; stage.innerHTML = '<p class="player-msg">No se pudo cargar el video. ' + esc(x.message) + '</p>'; });
   }
   function openItem(id, btn) {
     var it = cache[id]; if (!it) return;
@@ -234,7 +294,7 @@
     Promise.all([content(id), minWait]).then(function (r) {
       if (my !== token) return;
       view.innerHTML = r[0]; view.removeAttribute('aria-busy');
-      bindQuiz(); bindChecklist();
+      bindQuiz(); bindChecklist(); loadThumbs();
       if (first !== true) { var h = document.getElementById('view-title'); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     }).catch(function (x) {
       if (my !== token) return;
@@ -245,6 +305,6 @@
   }
 
   /* ---------- arranque ---------- */
-  document.addEventListener('click', function (e) { var b = e.target.closest('[data-open]'); if (b) openItem(b.dataset.open, b); });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-open]'); if (b) { openItem(b.dataset.open, b); return; } var c = e.target.closest('[data-play]'); if (c) playVideo(c.dataset.play, c); });
   API.getSession().then(function (p) { if (p) { API.touch(); startApp(p); } else renderLogin(); }, function () { renderLogin(); });
 })();
