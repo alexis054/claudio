@@ -11,6 +11,7 @@ body {
   padding-right: max(0px, env(safe-area-inset-right, 0px));
 }
 img, svg { max-width: 100%; display: block; }
+img { height: auto; }
 h1, h2, h3 { font-family: var(--font-display); font-weight: 400; line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: 0.005em; }
 h1 { font-size: var(--text-hero); }
 h2 { font-size: var(--text-2xl); }

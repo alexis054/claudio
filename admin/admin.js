@@ -150,17 +150,18 @@
           if (!l.length) return '<tr><td colspan="7" class="empty">' + (list.length ? 'Ningún alumno coincide con la búsqueda.' : 'Todavía no cargaste alumnos. Usá "Nuevo alumno".') + '</td></tr>';
           return l.map(function (x) {
             var av = s.avg(s.byUser[x.id]), k = daysAgo(x.last_seen);
+            var nm = esc(x.full_name || x.username);
             return '<tr data-id="' + esc(x.id) + '"><td class="name"><strong>' + esc(x.full_name || '(sin nombre)') + '</strong><small>' + esc(x.username) + '</small></td>' +
-              '<td>' + (x.course ? x.course + ' clases' : '–') + '</td>' +
-              '<td><span class="badge ' + (x.active ? 'ok' : 'off') + '">' + (x.active ? 'Activo' : 'Desactivado') + '</span></td>' +
-              '<td>' + rel(x.last_seen) + (x.active && (k === null || k > 14) ? ' <span class="badge warn">Inactivo</span>' : '') + '</td>' +
-              '<td>' + (av === null ? '–' : av + '%') + '</td><td>' + (s.vUser[x.id] || 0) + '</td>' +
-              '<td><div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="pw">Contraseña</button><button class="btn btn-ghost btn-xs" data-a="toggle">' + (x.active ? 'Desactivar' : 'Activar') + '</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></td></tr>';
+              '<td data-label="Curso">' + (x.course ? x.course + ' clases' : '–') + '</td>' +
+              '<td data-label="Acceso"><button type="button" class="switch' + (x.active ? ' is-on' : '') + '" role="switch" aria-checked="' + (x.active ? 'true' : 'false') + '" data-a="toggle" aria-label="Acceso al campus de ' + nm + '"><span class="knob" aria-hidden="true"></span><span class="switch-text">' + (x.active ? 'Activo' : 'Desactivado') + '</span></button></td>' +
+              '<td data-label="Último ingreso">' + rel(x.last_seen) + (x.active && (k === null || k > 14) ? ' <span class="badge warn">Inactivo</span>' : '') + '</td>' +
+              '<td data-label="Promedio">' + (av === null ? '–' : av + '%') + '</td><td data-label="Materiales vistos">' + (s.vUser[x.id] || 0) + '</td>' +
+              '<td class="act"><div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="pw">Contraseña</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></td></tr>';
           }).join('');
         }
         var html = head('Alumnos', list.length + ' en total', '<div><button class="btn btn-primary" id="new" type="button">Nuevo alumno</button></div>') +
           '<div class="toolbar"><div class="field"><label for="q">Buscar</label><input id="q" type="search" placeholder="Nombre o usuario"></div></div>' +
-          '<div class="table-wrap"><table><caption class="visually-hidden">Lista de alumnos</caption><thead><tr><th scope="col">Alumno</th><th scope="col">Curso</th><th scope="col">Estado</th><th scope="col">Último ingreso</th><th scope="col">Promedio</th><th scope="col">Materiales vistos</th><th scope="col">Acciones</th></tr></thead><tbody id="tb">' + rows('') + '</tbody></table></div>';
+          '<div class="table-wrap"><table class="table-cards"><caption class="visually-hidden">Lista de alumnos</caption><thead><tr><th scope="col">Alumno</th><th scope="col">Curso</th><th scope="col">Acceso</th><th scope="col">Último ingreso</th><th scope="col">Promedio</th><th scope="col">Materiales vistos</th><th scope="col">Acciones</th></tr></thead><tbody id="tb">' + rows('') + '</tbody></table></div>';
         return {
           html: html, bind: function (v) {
             v.querySelector('#q').addEventListener('input', function (e) { v.querySelector('#tb').innerHTML = rows(e.target.value); });
@@ -241,15 +242,28 @@
 
     preguntas: function () {
       return API.listQuestionsAdmin().then(function (qs) {
-        var html = head('Preguntas', 'Autocuestionario que ven los alumnos.', '<div><button class="btn btn-primary" id="new" type="button">Nueva pregunta</button></div>') +
-          (qs.length ? '<ul class="res-list">' + qs.map(function (q) {
+        var LIMIT = 100;
+        function list(q, all) {
+          q = (q || '').trim().toLowerCase();
+          var l = qs.filter(function (x) { return !q || x.question.toLowerCase().indexOf(q) > -1; });
+          if (!l.length) return '<p class="empty">' + (qs.length ? 'Ninguna pregunta coincide con la búsqueda.' : 'Todavía no hay preguntas. Usá "Nueva pregunta" o "Importar CSV".') + '</p>';
+          var shown = all ? l : l.slice(0, LIMIT);
+          return '<p class="count" role="status">' + l.length + (l.length === 1 ? ' pregunta' : ' preguntas') + (shown.length < l.length ? ' (mostrando ' + shown.length + ')' : '') + '</p><ul class="res-list">' + shown.map(function (q) {
             return '<li class="res" data-id="' + esc(q.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + esc(q.question) + '</p><p>Correcta: ' + esc(q.options[q.correct]) + '</p><p><span class="badge ' + (q.published ? 'ok' : 'off') + '">' + (q.published ? 'Publicada' : 'Oculta') + '</span></p></div>' +
               '<div class="actions"><button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></li>';
-          }).join('') + '</ul>' : '<p class="empty">Todavía no hay preguntas. Usá "Nueva pregunta".</p>');
+          }).join('') + '</ul>' + (shown.length < l.length ? '<p><button class="btn btn-ghost" type="button" id="more">Mostrar todas</button></p>' : '');
+        }
+        var html = head('Preguntas', 'Autocuestionario que ven los alumnos. Cada intento muestra ' + (CFG.quizSize || 20) + ' al azar.', '<div class="actions"><button class="btn btn-ghost" id="imp" type="button">Importar CSV</button><button class="btn btn-primary" id="new" type="button">Nueva pregunta</button></div>') +
+          (qs.length > 5 ? '<div class="toolbar"><div class="field"><label for="q">Buscar pregunta</label><input id="q" type="search" placeholder="Palabra o frase"></div></div>' : '') +
+          '<div id="ql">' + list('') + '</div>';
         return {
           html: html, bind: function (v) {
             v.querySelector('#new').addEventListener('click', function () { questionForm(null); });
+            v.querySelector('#imp').addEventListener('click', function () { importForm(qs); });
+            var box = v.querySelector('#ql'), qi = v.querySelector('#q');
+            if (qi) qi.addEventListener('input', function () { box.innerHTML = list(qi.value); });
             v.addEventListener('click', function (e) {
+              if (e.target.id === 'more') { box.innerHTML = list(qi ? qi.value : '', true); return; }
               var b = e.target.closest('button[data-a]'); if (!b) return;
               var q = qs.filter(function (x) { return x.id === b.closest('li').dataset.id; })[0];
               if (b.dataset.a === 'edit') questionForm(q);
@@ -361,6 +375,97 @@
         var idx = 0; for (var i = 0; i < correct; i++) if (all[i]) idx++;
         return API.saveQuestion({ id: q && q.id, question: f.question.value.trim(), options: o, correct: idx, explanation: f.explanation.value.trim(), published: f.published.checked }).then(function () { toast('Pregunta guardada'); refresh(); });
       });
+  }
+
+  /* ---------- importar preguntas desde CSV ---------- */
+  function parseCSV(text) {
+    text = text.replace(/^\uFEFF/, '');
+    var first = text.split(/\r?\n/)[0] || '', delim = ';', best = -1;
+    [';', ',', '\t'].forEach(function (d) { var n = first.split(d).length; if (n > best) { best = n; delim = d; } });
+    var rows = [], row = [], cell = '', q = false, i, c;
+    for (i = 0; i < text.length; i++) {
+      c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; rows.push(row); row = []; }
+      else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return x.trim() !== ''; }); });
+  }
+  function norm(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function mapQuestions(rows, existing) {
+    var out = { ok: [], errors: [], dup: 0 }, seen = {};
+    existing.forEach(function (q) { seen[norm(q.question)] = 1; });
+    if (!rows.length) return out;
+    var head = rows[0].map(norm), hasHead = /^(pregunta|question|enunciado)/.test(head[0] || ''), col = { q: 0, opts: [1, 2, 3, 4], c: 5, e: 6 }, start = 0;
+    if (hasHead) {
+      start = 1; col = { q: -1, opts: [], c: -1, e: -1 };
+      head.forEach(function (h, i) {
+        if (/^(pregunta|question|enunciado)/.test(h)) col.q = i;
+        else if (/correct/.test(h)) col.c = i;
+        else if (/explic/.test(h)) col.e = i;
+        else if (/^(opcion|option|opc|respuesta)/.test(h)) col.opts.push(i);
+      });
+      if (col.q < 0 || col.c < 0 || col.opts.length < 2) { out.errors.push('No se reconocieron las columnas. La primera fila tiene que ser: pregunta, opcion1, opcion2, opcion3, opcion4, correcta, explicacion.'); return out; }
+    }
+    for (var r = start; r < rows.length; r++) {
+      var x = rows[r], line = r + 1, qt = (x[col.q] || '').trim();
+      if (!qt) { out.errors.push('Fila ' + line + ': falta la pregunta.'); continue; }
+      var raw = col.opts.map(function (i) { return (x[i] || '').trim(); }), o = raw.filter(Boolean);
+      if (o.length < 2) { out.errors.push('Fila ' + line + ': necesita al menos dos opciones.'); continue; }
+      var cv = (x[col.c] || '').trim(), idx = -1;
+      if (/^[a-fA-F]$/.test(cv)) idx = cv.toUpperCase().charCodeAt(0) - 65;
+      else if (/^\d+$/.test(cv)) idx = +cv - 1;
+      else if (cv) idx = raw.map(norm).indexOf(norm(cv));
+      if (idx < 0 || idx >= raw.length || !raw[idx]) { out.errors.push('Fila ' + line + ': no se entiende cuál es la correcta ("' + cv + '"). Usá 1 a 4 o A a D.'); continue; }
+      var ci = 0; for (var k = 0; k < idx; k++) if (raw[k]) ci++;
+      if (seen[norm(qt)]) { out.dup++; continue; }
+      seen[norm(qt)] = 1;
+      out.ok.push({ question: qt, options: o, correct: ci, explanation: col.e >= 0 ? (x[col.e] || '').trim() : '', published: true });
+    }
+    return out;
+  }
+  function readFileText(file) {
+    return file.arrayBuffer().then(function (buf) {
+      try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+    });
+  }
+  function importForm(existing) {
+    var tpl = '\uFEFFpregunta;opcion1;opcion2;opcion3;opcion4;correcta;explicacion\r\n' +
+      '"Ejemplo: ¿Qué indica una luz roja fija en el semáforo?";"Detenerse";"Acelerar";"Reducir la velocidad";"Tocar bocina";1;"La luz roja fija obliga a detenerse."\r\n' +
+      '"Ejemplo: ¿Se puede usar el celular en la mano mientras se conduce?";"Sí";"Solo en semáforos";"No";"Solo si es una llamada corta";3;"Está prohibido conducir usando el celular con la mano."\r\n';
+    var href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(tpl);
+    var parsed = null;
+    dialog('<h2>Importar preguntas desde CSV</h2>' +
+      '<p>Cargá muchas preguntas de una vez. Armá la planilla en Excel o Google Sheets y guardala como <strong>CSV</strong>.</p>' +
+      '<ol class="imp-steps"><li><a href="' + href + '" download="plantilla-preguntas.csv">Descargá la plantilla</a> y reemplazá los ejemplos.</li><li>Columnas: <code>pregunta</code>, <code>opcion1</code> a <code>opcion4</code>, <code>correcta</code> (1 a 4, o A a D) y <code>explicacion</code> (opcional).</li><li>Elegí el archivo o pegá el contenido acá abajo.</li></ol>' +
+      field('imp-file', 'Archivo CSV', '<input id="imp-file" type="file" accept=".csv,text/csv,text/plain">') +
+      field('imp-text', 'O pegá las filas', '<textarea id="imp-text" rows="4" spellcheck="false" placeholder="pregunta;opcion1;opcion2;opcion3;opcion4;correcta;explicacion"></textarea>') +
+      '<label class="check"><input type="checkbox" id="imp-pub" checked> Visibles para los alumnos</label>' +
+      '<div id="imp-out" role="status" aria-live="polite"></div><div id="imp-err" role="alert"></div>' +
+      '<div class="dlg-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancelar</button><button class="btn btn-primary" type="button" id="imp-go" disabled>Importar</button></div>', function (d) {
+      var out = d.querySelector('#imp-out'), go = d.querySelector('#imp-go'), txt = d.querySelector('#imp-text');
+      function analyze(text) {
+        parsed = mapQuestions(parseCSV(text), existing);
+        var n = parsed.ok.length, h = '';
+        if (n) h += '<p><strong>' + n + '</strong> ' + (n === 1 ? 'pregunta lista' : 'preguntas listas') + ' para importar.</p>';
+        else if (text.trim()) h += '<p>No hay preguntas válidas para importar.</p>';
+        if (parsed.dup) h += '<p>' + parsed.dup + ' ya existían en el cuestionario y se omiten.</p>';
+        if (parsed.errors.length) h += '<div class="error"><p>' + parsed.errors.length + (parsed.errors.length === 1 ? ' fila con problemas (se omite):' : ' filas con problemas (se omiten):') + '</p><ul>' + parsed.errors.slice(0, 8).map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + (parsed.errors.length > 8 ? '<li>… y ' + (parsed.errors.length - 8) + ' más.</li>' : '') + '</ul></div>';
+        if (n) h += '<details><summary>Ver las primeras preguntas</summary><ol class="imp-prev">' + parsed.ok.slice(0, 3).map(function (q) { return '<li>' + esc(q.question) + '<br><small>Correcta: ' + esc(q.options[q.correct]) + '</small></li>'; }).join('') + '</ol></details>';
+        out.innerHTML = h; go.disabled = !n; go.textContent = n ? 'Importar ' + n : 'Importar';
+      }
+      d.querySelector('[data-cancel]').addEventListener('click', function () { d.close(); });
+      d.querySelector('#imp-file').addEventListener('change', function (e) { var f = e.target.files[0]; if (!f) return; readFileText(f).then(function (t) { txt.value = t; analyze(t); }); });
+      txt.addEventListener('input', function () { analyze(txt.value); });
+      go.addEventListener('click', function () {
+        var pub = d.querySelector('#imp-pub').checked, errBox = d.querySelector('#imp-err'); errBox.innerHTML = '';
+        parsed.ok.forEach(function (q) { q.published = pub; }); go.disabled = true; go.textContent = 'Importando…';
+        API.importQuestions(parsed.ok).then(function (n) { d.close(); toast(n + (n === 1 ? ' pregunta importada' : ' preguntas importadas')); refresh(); }, function (x) { errBox.innerHTML = '<p class="error">' + esc(x.message) + '</p>'; go.disabled = false; go.textContent = 'Importar ' + parsed.ok.length; });
+      });
+    });
   }
 
   /* ---------- arranque ---------- */

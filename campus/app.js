@@ -42,6 +42,37 @@
     });
     form.usuario.focus();
   }
+  function passwordDialog() {
+    var d = document.createElement('dialog'); d.className = 'dlg-box'; d.setAttribute('aria-labelledby', 'pw-t');
+    d.innerHTML = '<form id="pw-form" novalidate class="dlg-in"><h2 id="pw-t">Cambiar contraseña</h2>' +
+      '<div class="field"><label for="pw0">Contraseña actual</label><input id="pw0" name="cur" type="password" autocomplete="current-password" required></div>' +
+      '<div class="field"><label for="pw1">Contraseña nueva</label><input id="pw1" name="n1" type="password" autocomplete="new-password" minlength="8" required><span class="hint">Mínimo 8 caracteres.</span></div>' +
+      '<div class="field"><label for="pw2">Repetí la contraseña nueva</label><input id="pw2" name="n2" type="password" autocomplete="new-password" required></div>' +
+      '<label class="check"><input type="checkbox" id="pw-show"> Mostrar contraseñas</label>' +
+      '<div id="pw-err" role="alert"></div>' +
+      '<div class="dlg-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancelar</button><button class="btn btn-primary" type="submit">Guardar</button></div></form>';
+    document.body.appendChild(d);
+    var f = d.querySelector('form'), err = d.querySelector('#pw-err');
+    d.addEventListener('close', function () { d.remove(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    d.querySelector('[data-cancel]').addEventListener('click', function () { d.close(); });
+    d.querySelector('#pw-show').addEventListener('change', function (e) { ['cur', 'n1', 'n2'].forEach(function (n) { f[n].type = e.target.checked ? 'text' : 'password'; }); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); err.innerHTML = '';
+      function bad(m) { err.innerHTML = '<p class="error">' + esc(m) + '</p>'; }
+      if (!f.cur.value) return bad('Escribí tu contraseña actual.');
+      if (f.n1.value.length < 8) return bad('La contraseña nueva debe tener al menos 8 caracteres.');
+      if (f.n1.value === f.cur.value) return bad('La contraseña nueva tiene que ser distinta de la actual.');
+      if (f.n1.value !== f.n2.value) return bad('Las contraseñas nuevas no coinciden.');
+      var b = f.querySelector('[type=submit]'); b.disabled = true;
+      API.changePassword(f.cur.value, f.n1.value).then(function () {
+        f.innerHTML = '<h2 id="pw-t">Contraseña actualizada</h2><p role="status">Desde ahora ingresá con tu contraseña nueva.</p><div class="dlg-actions"><button class="btn btn-primary" type="button" data-cancel>Listo</button></div>';
+        f.querySelector('[data-cancel]').addEventListener('click', function () { d.close(); }); f.querySelector('[data-cancel]').focus();
+      }, function (x) { b.disabled = false; bad(x.message); });
+    });
+    d.showModal(); f.cur.focus();
+  }
+
   function logout() { API.signOut().then(function () { location.hash = ''; renderLogin(); }); }
 
   /* ---------- menú dinámico (máx. pocas entradas de primer nivel: ley de Hick) ---------- */
@@ -88,9 +119,11 @@
         '<button class="btn btn-outline btn-sm menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menú</button>' +
         '<div class="topbar-actions" style="margin-left:auto"><span class="who">' + esc(s.full_name || s.username) + '</span>' +
         (s.role === 'admin' ? '<a class="btn btn-ghost btn-sm" href="../admin/index.html">Administración</a>' : '') +
+        '<button class="btn btn-ghost btn-sm" id="chpw" type="button">Contraseña</button>' +
         '<button class="btn btn-ghost btn-sm" id="logout" type="button">Salir</button></div></header>' +
         '<main class="campus-main" id="main" tabindex="-1"><div id="view"></div></main></div></div>';
       document.getElementById('logout').addEventListener('click', logout);
+      document.getElementById('chpw').addEventListener('click', passwordDialog);
       var sb = document.getElementById('sidebar'), scrim = document.getElementById('scrim'), mb = document.getElementById('menu-btn');
       function drawer(open) { sb.classList.toggle('is-open', open); scrim.hidden = !open; mb.setAttribute('aria-expanded', String(open)); if (open) sb.querySelector('a,button').focus(); }
       mb.addEventListener('click', function () { drawer(mb.getAttribute('aria-expanded') !== 'true'); });
@@ -261,18 +294,26 @@
     }, function (x) { btn.disabled = false; if (w) w.close(); alert('No se pudo abrir el archivo. ' + x.message); });
   }
 
-  var questions = [];
-  function quizView(q) {
-    questions = q;
-    if (!q.length) return empty('Todavía no hay preguntas cargadas.');
-    return '<form id="quiz" novalidate>' + q.map(function (it, i) {
+  var questions = [], pool = [];
+  function pick(list, n) { var a = list.slice(), i, j, t; for (i = a.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; } return a.slice(0, n); }
+  function quizForm(list) {
+    questions = list;
+    return '<form id="quiz" novalidate>' + list.map(function (it, i) {
       return '<fieldset class="quiz-q"><legend>' + (i + 1) + '. ' + esc(it.question) + '</legend><div class="opts">' +
         it.options.map(function (o, j) { return '<label class="opt"><input type="radio" name="q' + i + '" value="' + j + '"><span>' + esc(o) + '</span></label>'; }).join('') +
         '</div><div class="explain" id="ex' + i + '" aria-live="polite"></div></fieldset>';
-    }).join('') + '<div style="display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center"><button class="btn btn-primary" type="submit">Corregir</button><button class="btn btn-ghost" type="reset">Reiniciar</button><p class="score" id="score" role="status"></p></div></form>';
+    }).join('') + '<div style="display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center"><button class="btn btn-primary" type="submit">Corregir</button><button class="btn btn-ghost" type="reset">Reiniciar</button>' + (pool.length > list.length ? '<button class="btn btn-ghost" type="button" id="again">Nuevo intento con otras preguntas</button>' : '') + '<p class="score" id="score" role="status"></p></div></form>';
+  }
+  function quizView(q) {
+    pool = q;
+    if (!q.length) return empty('Todavía no hay preguntas cargadas.');
+    var n = CFG.quizSize || 20, list = pick(q, n);
+    return (q.length > list.length ? '<p class="quiz-note">Cada intento muestra ' + list.length + ' preguntas al azar, de un total de ' + q.length + '.</p>' : '') + '<div id="quiz-box">' + quizForm(list) + '</div>';
   }
   function bindQuiz() {
     var f = document.getElementById('quiz'); if (!f) return;
+    var again = document.getElementById('again');
+    if (again) again.addEventListener('click', function () { document.getElementById('quiz-box').innerHTML = quizForm(pick(pool, CFG.quizSize || 20)); bindQuiz(); window.scrollTo({ top: 0 }); var h = document.getElementById('quiz-box'); h.setAttribute('tabindex', '-1'); h.focus(); });
     f.addEventListener('submit', function (e) {
       e.preventDefault(); var ok = 0, unanswered = 0;
       questions.forEach(function (it, i) {

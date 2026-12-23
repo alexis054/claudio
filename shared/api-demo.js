@@ -65,6 +65,11 @@
     },
     getSession: function () { var m = me(); return Promise.resolve(m && m.active ? pub(m) : null); },
     signOut: function () { current = null; try { sessionStorage.removeItem(SKEY); } catch (e) {} return Promise.resolve(); },
+    changePassword: function (current, next) {
+      var m = me(); if (!m) return fail('Tu sesión venció. Volvé a ingresar.');
+      if (m._pw !== current) return fail('La contraseña actual no es correcta.');
+      m._pw = next; save(); return wait(true);
+    },
     touch: function () { var m = me(); if (m) { m.last_seen = new Date().toISOString(); save(); } return Promise.resolve(); },
 
     listSections: function () {
@@ -131,6 +136,11 @@
       if (!row) { row = { id: uid() }; d.questions.push(row); }
       ['question', 'options', 'correct', 'explanation', 'published'].forEach(function (k) { row[k] = q[k]; });
       save(); return wait(true);
+    },
+    importQuestions: function (list) {
+      needAdmin(); var d = db();
+      list.forEach(function (q) { d.questions.push({ id: uid(), question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: q.published !== false }); });
+      save(); return wait(list.length);
     },
     deleteQuestion: function (id) { needAdmin(); var d = db(); d.questions = d.questions.filter(function (x) { return x.id !== id; }); save(); return wait(true); },
     dashboard: function () { needAdmin(); var d = db(); return wait({ students: d.profiles.filter(function (p) { return p.role === 'student'; }).map(pub), attempts: d.attempts.slice(), views: d.views.slice(), content: d.content.slice() }); },

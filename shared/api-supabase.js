@@ -39,6 +39,15 @@
     },
     getSession: function () { return profile().then(function (p) { return p && p.active ? p : null; }); },
     signOut: function () { return sb.auth.signOut().then(function () {}); },
+    changePassword: function (current, next) {
+      return sb.auth.getSession().then(function (r) {
+        var ses = r.data && r.data.session; if (!ses) return fail(new Error('Tu sesión venció. Volvé a ingresar.'));
+        return sb.auth.signInWithPassword({ email: ses.user.email, password: current }).then(function (x) {
+          if (x.error) return fail(new Error('La contraseña actual no es correcta.'));
+          return sb.auth.updateUser({ password: next }).then(function (u) { return u.error ? fail(u.error) : true; });
+        });
+      });
+    },
     touch: function () { return sb.rpc('touch_last_seen').then(function () {}); },
 
     listSections: function () { return sb.from('sections').select('*').order('sort').order('created_at').then(function (r) {
@@ -104,6 +113,14 @@
       var row = { question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: !!q.published };
       var r = q.id ? sb.from('quiz_questions').update(row).eq('id', q.id) : sb.from('quiz_questions').insert(row);
       return r.then(function (x) { if (x.error) return fail(x.error); return true; });
+    },
+    importQuestions: function (list) {
+      var rows = list.map(function (q) { return { question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: q.published !== false }; });
+      var chain = Promise.resolve(0);
+      for (var i = 0; i < rows.length; i += 200) (function (chunk) {
+        chain = chain.then(function (n) { return sb.from('quiz_questions').insert(chunk).then(function (r) { return r.error ? fail(r.error) : n + chunk.length; }); });
+      })(rows.slice(i, i + 200));
+      return chain;
     },
     deleteQuestion: function (id) { return sb.from('quiz_questions').delete().eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
     dashboard: function () {
