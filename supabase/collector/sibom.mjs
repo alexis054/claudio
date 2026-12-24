@@ -30,17 +30,24 @@ async function get(url, bin) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function listBulletins(html) {
+  // Busca cualquier enlace que apunte a un boletín (/bulletins/123, bulletins/123, con comillas simples o dobles)
   const out = [], seen = new Set();
-  const re = /href="[^"]*\/bulletins\/(\d+)[^"]*"[\s\S]{0,800}?Publicado el\s*(\d{2})\/(\d{2})\/(\d{4})/g;
-  let m;
-  while ((m = re.exec(html))) {
-    if (seen.has(m[1])) continue; seen.add(m[1]);
-    out.push({ id: m[1], date: `${m[4]}-${m[3]}-${m[2]}` });
-  }
-  if (!out.length) { // sin fecha: igual tomamos los enlaces
-    for (const x of html.matchAll(/href="[^"]*\/bulletins\/(\d+)/g)) if (!seen.has(x[1])) { seen.add(x[1]); out.push({ id: x[1], date: null }); }
+  const dates = [...html.matchAll(/Publicado\s+el\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/gi)].map((m) => ({ pos: m.index, iso: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` }));
+  for (const m of html.matchAll(/href\s*=\s*["']([^"']*bulletins?\/(\d+)(?:[^"']*)?)["']/gi)) {
+    const id = m[2]; if (seen.has(id)) continue; seen.add(id);
+    // la fecha más cercana (preferimos la que sigue al enlace, hasta 900 caracteres)
+    const after = dates.find((d) => d.pos > m.index && d.pos - m.index < 900);
+    const near = after || dates.slice().sort((x, y) => Math.abs(x.pos - m.index) - Math.abs(y.pos - m.index))[0];
+    out.push({ id, date: near && Math.abs(near.pos - m.index) < 900 ? near.iso : null });
   }
   return out.slice(0, MAX_BULLETINS);
+}
+function diagnose(name, html) {
+  const hrefs = [...new Set([...html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]))];
+  console.error(`  [diagnóstico ${name}] largo=${html.length} título=${(html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]?.trim()}`);
+  console.error(`  [diagnóstico ${name}] ${hrefs.length} enlaces. Primeros 40: ${hrefs.slice(0, 40).join(' | ')}`);
+  const i = html.search(/Publicado/i);
+  console.error(`  [diagnóstico ${name}] texto alrededor de "Publicado": ${i < 0 ? '(no aparece "Publicado" en el HTML)' : html.slice(Math.max(0, i - 600), i + 300).replace(/\s+/g, ' ')}`);
 }
 
 function pdfPages(buf) {
@@ -101,7 +108,7 @@ for (const c of CITIES) {
     const html = await get(`${BASE}/cities/${c.id}`);
     const bs = listBulletins(html);
     log(`\n== ${c.name}: ${bs.length} boletines en la lista`);
-    if (!bs.length) { console.error(`  ✗ No encontré boletines en la página de ${c.name}: ¿cambió el formato de SIBOM?`); problems++; continue; }
+    if (!bs.length) { console.error(`  ✗ No encontré boletines en la página de ${c.name}: ¿cambió el formato de SIBOM?`); diagnose(c.name, html); problems++; continue; }
     for (const b of bs) {
       if (b.date && (Date.parse(today) - Date.parse(b.date)) / 864e5 > MAX_DAYS) { log(`  - boletín ${b.id} (${b.date}): muy viejo, se omite`); continue; }
       try {
