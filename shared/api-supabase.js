@@ -135,7 +135,7 @@
     listNews: function () {
       return sb.from('news').select('*').eq('published', true).order('published_at', { ascending: false }).limit(60).then(ok).then(withImages);
     },
-    listNewsAdmin: function () { return sb.from('news').select('*').order('published', { ascending: true }).order('published_at', { ascending: false }).order('created_at', { ascending: false }).then(ok).then(withImages); },
+    listNewsAdmin: function () { return sb.from('news').select('*').eq('dismissed', false).order('published', { ascending: true }).order('published_at', { ascending: false }).order('created_at', { ascending: false }).then(ok).then(withImages); },
     saveNews: function (n, file) {
       var up = Promise.resolve(n.image_path || null);
       if (file) {
@@ -143,7 +143,7 @@
         up = sb.storage.from(BUCKET).upload(path, file, { upsert: false }).then(function (r) { return r.error ? fail(r.error) : path; });
       }
       return up.then(function (path) {
-        var row = { title: n.title, summary: n.summary, area: n.area, kind: n.kind || '', source_name: n.source_name || '', source_url: n.source_url || '', published_at: n.published_at, published: !!n.published, image_path: path };
+        var row = { title: n.title, summary: n.summary, area: n.area, kind: n.kind || '', source_name: n.source_name || '', source_url: n.source_url || '', published_at: n.published_at, published: !!n.published, review: !!n.review, dismissed: !!n.dismissed, image_path: path };
         var r = n.id ? sb.from('news').update(row).eq('id', n.id) : sb.from('news').insert(row);
         return r.then(function (x) { if (x.error) return fail(x.error); return true; });
       });

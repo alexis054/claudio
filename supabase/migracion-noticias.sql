@@ -14,6 +14,8 @@ create table if not exists public.news (
 alter table public.news add column if not exists kind text not null default '';        -- Ley, Decreto, Ordenanza…
 alter table public.news add column if not exists image_path text;                      -- foto en el bucket privado campus-files
 alter table public.news add column if not exists auto boolean not null default false;  -- true = lo cargó un proceso automático (borrador)
+alter table public.news add column if not exists review boolean not null default false;     -- coincidencia dudosa: pide una mirada rápida
+alter table public.news add column if not exists dismissed boolean not null default false;  -- descartada: no se vuelve a proponer
 alter table public.news add column if not exists source_ref text;                      -- identificador único de la norma, evita duplicados
 drop index if exists public.news_source_ref_key;
 create unique index news_source_ref_key on public.news (source_ref);   -- varios NULL permitidos; las automáticas no se repiten

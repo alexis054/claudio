@@ -94,3 +94,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 .helper { border: 1px dashed var(--ink-500); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-3); }
 .helper summary { font-weight: 700; cursor: pointer; min-height: var(--target-min, 2.75rem); display: flex; align-items: center; }
+
+.review-box { border: 2px solid var(--yellow-500, #F8D000); background: var(--yellow-100, #FFF4B8); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-5); display: grid; gap: var(--space-3); }
+.review-box h2 { font-size: var(--text-lg); }
+.review-box .res { background: var(--color-surface); }

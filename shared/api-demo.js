@@ -143,11 +143,11 @@
       save(); return wait(list.length);
     },
     listNews: function () { return wait((db().news || []).filter(function (n) { return n.published; }).sort(function (a, b) { return a.published_at < b.published_at ? 1 : -1; })); },
-    listNewsAdmin: function () { needAdmin(); return wait((db().news || []).slice().sort(function (a, b) { return (a.published === b.published ? 0 : a.published ? 1 : -1) || (a.published_at < b.published_at ? 1 : -1); })); },
+    listNewsAdmin: function () { needAdmin(); return wait((db().news || []).filter(function (n) { return !n.dismissed; }).sort(function (a, b) { return (a.published === b.published ? 0 : a.published ? 1 : -1) || (a.published_at < b.published_at ? 1 : -1); })); },
     saveNews: function (n, file) {
       needAdmin(); var d = db(); d.news = d.news || []; var row = d.news.filter(function (x) { return x.id === n.id; })[0];
       if (!row) { row = { id: uid(), created_at: new Date().toISOString() }; d.news.push(row); }
-      ['title', 'summary', 'area', 'kind', 'source_name', 'source_url', 'published_at', 'published'].forEach(function (k) { row[k] = n[k]; });
+      ['title', 'summary', 'area', 'kind', 'source_name', 'source_url', 'published_at', 'published', 'review', 'dismissed'].forEach(function (k) { row[k] = n[k]; });
       if (file) row.image_path = '(demo) ' + file.name;
       save(); return wait(true);
     },

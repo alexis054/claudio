@@ -83,9 +83,14 @@ function brief(raw) {
   return sum;
 }
 function subject(text) {
-  const lines = text.split('\n').slice(1, 8).map((l) => l.trim()).filter(Boolean);
-  const l = lines.find((x) => x.length > 12 && x.length < 140 && x === x.toUpperCase() && !/^(VISTO|CONSIDERANDO)/.test(x));
-  return l ? l.charAt(0) + l.slice(1).toLowerCase() : '';
+  // 1) línea en mayúsculas debajo del encabezado (el "asunto"), 2) si no hay, el comienzo del Artículo 1°
+  const lines = text.split('\n').slice(1, 10).map((l) => l.trim()).filter(Boolean);
+  const caps = lines.find((x) => x.length > 12 && x.length < 140 && x === x.toUpperCase() && /[A-ZÁÉÍÓÚ]{4}/.test(x) && !/^(VISTO|CONSIDERANDO|ARTICULO|ARTÍCULO|REGISTRESE|REG[ÍI]STRESE)/.test(x));
+  if (caps) return caps.charAt(0) + caps.slice(1).toLowerCase();
+  const t = text.replace(/\s+/g, ' ');
+  const m = t.match(/art[ií]culo\s*1\s*[°º.o]*\s*[:.\-–]?\s*(.{15,})/i);
+  if (m) { const x = m[1]; return x.length > 110 ? x.slice(0, 110).replace(/\s+\S*$/, '') + '…' : x; }
+  return '';
 }
 const kindName = (k) => { const x = k.toUpperCase(); return x.startsWith('ORDEN') ? 'Ordenanza' : x.startsWith('RESOL') ? 'Resolución' : x.includes('HCD') || x.includes('H.C.D') ? 'Decreto HCD' : 'Decreto'; };
 
@@ -115,10 +120,10 @@ for (const c of CITIES) {
       try {
         await sleep(1500);
         const pages = pdfPages(await get(`${BASE}/bulletins/${b.id}.pdf`, true));
-        const norms = splitNorms(pages).map((n) => ({ ...n, c: classify(n.text) })), hits = norms.filter((n) => n.c.v === 'si');
+        const norms = splitNorms(pages).map((n) => ({ ...n, c: classify(n.text) })), hits = norms.filter((n) => n.c.v !== 'no');
         for (const n of norms.filter((x) => x.c.v === 'revisar')) review.push(`${c.name} – ${kindName(n.kind)} ${n.num} (${n.c.why.join(', ')}): ${BASE}/bulletins/${b.id}.pdf#page=${n.page}`);
         total += norms.length;
-        log(`  - boletín ${b.id} (${b.date || 's/fecha'}): ${pages.length} págs, ${norms.length} normas, ${hits.length} de tránsito`);
+        log(`  - boletín ${b.id} (${b.date || 's/fecha'}): ${pages.length} págs, ${norms.length} normas, ${hits.filter((n) => n.c.v === 'si').length} de tránsito, ${hits.filter((n) => n.c.v === 'revisar').length} dudosas`);
         const rows = hits.map((n) => {
           const kind = kindName(n.kind), sub = subject(n.text);
           return {
@@ -126,11 +131,11 @@ for (const c of CITIES) {
             summary: brief(n.text) || 'Revisar el texto de la norma.',
             area: c.area, kind, source_name: `SIBOM ${c.name}`,
             source_url: `${BASE}/bulletins/${b.id}.pdf#page=${n.page}`,
-            published_at: b.date || today, published: false, auto: true,
+            published_at: b.date || today, published: false, auto: true, review: n.c.v === 'revisar',
             source_ref: `sibom:${c.id}:${b.id}:${kind}-${n.num}`,
           };
         });
-        for (const r of rows) log(`      · ${r.title}`);
+        for (const r of rows) log(`      ${r.review ? '? (dudosa)' : '·'} ${r.title}`);
         if (!DRY) log(`      → ${await insert(rows)} nuevos borradores (el resto ya estaba cargado)`);
       } catch (e) { console.error(`  ✗ boletín ${b.id}: ${e.message}`); problems++; }
     }
@@ -138,7 +143,7 @@ for (const c of CITIES) {
 }
 log(`\nFin. Normas leídas: ${total}. Problemas: ${problems}.`);
 if (review.length) {
-  log(`\nCoincidencias débiles, NO cargadas (miralas a mano si querés):`); review.forEach((r) => log('  · ' + r));
+  log(`\nDudosas (cargadas en el panel, sección 'Para revisar'):`); review.forEach((r) => log('  · ' + r));
 }
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Búsqueda en SIBOM\n- Normas leídas: **${total}**\n- Problemas: **${problems}**\n` + (review.length ? `\n### Coincidencias débiles (no cargadas)\n` + review.map((r) => '- ' + r).join('\n') + '\n' : ''));
 if (problems) process.exit(1); // GitHub avisa por mail cuando falla: así no creemos que "no hubo novedades"

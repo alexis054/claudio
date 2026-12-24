@@ -241,23 +241,36 @@
     },
 
     noticias: function () {
-      return API.listNewsAdmin().then(function (ns) {
+      return API.listNewsAdmin().then(function (all) {
+        var rev = all.filter(function (n) { return n.review && !n.published; }), ns = all.filter(function (n) { return !(n.review && !n.published); });
         var drafts = ns.filter(function (n) { return !n.published; }).length;
         var html = head('Novedades', 'Cambios normativos que ven los alumnos en el campus. Cada novedad lleva el enlace a la fuente oficial.', '<div class="actions"><button class="btn btn-primary" id="new" type="button">Nueva novedad</button></div>') +
+          (rev.length ? '<section class="review-box" aria-labelledby="rv-t"><h2 id="rv-t">Para revisar (' + rev.length + ')</h2><p>El buscador no está seguro de estas. Abrí la norma si hace falta y decidí.</p><ul class="res-list">' + rev.map(function (n) {
+            return '<li class="res" data-id="' + esc(n.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + esc(n.title) + '</p><p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + (n.source_url ? ' · <a href="' + esc(n.source_url) + '" target="_blank" rel="noopener">Ver norma<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</p></div>' +
+              '<div class="actions"><button class="btn btn-primary btn-xs" data-a="keep">Es novedad</button><button class="btn btn-ghost btn-xs" data-a="no">Descartar</button></div></li>';
+          }).join('') + '</ul></section>' : '') +
           (drafts ? '<p class="count" role="status">' + drafts + (drafts === 1 ? ' borrador pendiente de revisión' : ' borradores pendientes de revisión') + '</p>' : '') +
           (ns.length ? '<ul class="res-list">' + ns.map(function (n) {
             return '<li class="res" data-id="' + esc(n.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + esc(n.title) + '</p><p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + '</p><p><span class="badge ' + (n.published ? 'ok' : 'off') + '">' + (n.published ? 'Publicada' : 'Borrador') + '</span>' + (n.auto ? ' <span class="badge warn">Automática</span>' : '') + '</p></div>' +
               '<div class="actions">' + (n.published ? '' : '<button class="btn btn-primary btn-xs" data-a="ok">Aprobar</button>') + '<button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></li>';
-          }).join('') + '</ul>' : '<p class="empty">Todavía no cargaste novedades. Usá "Nueva novedad".</p>');
+          }).join('') + '</ul>' : (rev.length ? '' : '<p class="empty">Todavía no cargaste novedades. Usá "Nueva novedad".</p>'));
+        function bad(x) { toast(x.message, true); }
         return {
           html: html, bind: function (v) {
             v.querySelector('#new').addEventListener('click', function () { newsForm(null); });
             v.addEventListener('click', function (e) {
               var b = e.target.closest('button[data-a]'); if (!b) return;
-              var n = ns.filter(function (x) { return x.id === b.closest('li').dataset.id; })[0];
-              if (b.dataset.a === 'edit') newsForm(n);
-              else if (b.dataset.a === 'ok') { n.published = true; API.saveNews(n).then(function () { toast('Novedad aprobada: ya la ven los alumnos'); refresh(); }, function (x) { toast(x.message, true); }); }
-              else confirmDlg('Eliminar novedad', '¿Eliminar esta novedad?', 'Eliminar').then(function (y) { if (y) API.deleteNews(n.id).then(function () { toast('Novedad eliminada'); refresh(); }, function (x) { toast(x.message, true); }); });
+              var n = all.filter(function (x) { return x.id === b.closest('li').dataset.id; })[0];
+              var act = b.dataset.a;
+              if (act === 'edit') newsForm(n);
+              else if (act === 'keep') { n.review = false; API.saveNews(n).then(function () { toast('Pasó a borradores'); refresh(); }, bad); }
+              else if (act === 'no') { n.dismissed = true; n.published = false; API.saveNews(n).then(function () { toast('Descartada'); refresh(); }, bad); }
+              else if (act === 'ok') { n.published = true; n.review = false; API.saveNews(n).then(function () { toast('Novedad aprobada: ya la ven los alumnos'); refresh(); }, bad); }
+              else confirmDlg('Eliminar novedad', '¿Eliminar esta novedad?', 'Eliminar').then(function (y) {
+                if (!y) return;
+                // Las automáticas se marcan como descartadas (si se borraran, el buscador las volvería a proponer).
+                (n.auto ? API.saveNews(Object.assign({}, n, { dismissed: true, published: false })) : API.deleteNews(n.id)).then(function () { toast('Novedad eliminada'); refresh(); }, bad);
+              });
             });
           }
         };
