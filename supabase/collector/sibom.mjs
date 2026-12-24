@@ -7,8 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const BASE = (process.env.SIBOM_BASE || 'https://sibom.slyt.gba.gob.ar').replace(/\/$/, '');
-const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+// Acepta la URL aunque venga sin https://, con espacios, o con /rest/v1 al final
+let SB_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+if (SB_URL && !/^https?:\/\//i.test(SB_URL)) SB_URL = 'https://' + SB_URL;
+const SB_KEY = (process.env.SUPABASE_SERVICE_KEY || '').trim();
 const DRY = process.env.DRY_RUN === '1' || process.env.DRY_RUN === 'true';
 const MAX_BULLETINS = +(process.env.MAX_BULLETINS || 8);   // por municipio, los más recientes
 const MAX_DAYS = +(process.env.MAX_DAYS || 45);            // ignora boletines más viejos que esto
@@ -105,6 +107,11 @@ async function insert(rows) {
   return (await r.json()).length;
 }
 
+if (!DRY) {
+  try { const u = new URL(SB_URL); if (!/\.supabase\.(co|in)$/.test(u.hostname)) console.error(`⚠ SUPABASE_URL apunta a "${u.hostname}": ¿es la Project URL de Supabase (algo.supabase.co)?`); }
+  catch { console.error('✗ SUPABASE_URL no es una dirección válida. Debe verse como https://xxxxxxxx.supabase.co (Settings → API → Project URL).'); process.exit(2); }
+  if (!/^eyJ|^sb_secret_/.test(SB_KEY)) console.error('⚠ SUPABASE_SERVICE_KEY no tiene el formato esperado (suele empezar con "eyJ" o "sb_secret_"). Revisá que sea la clave service_role y no la anon.');
+}
 let problems = 0, total = 0; const review = [];
 if (!DRY && (!SB_URL || !SB_KEY)) { console.error('Faltan SUPABASE_URL y SUPABASE_SERVICE_KEY (o usá DRY_RUN=1).'); process.exit(2); }
 const today = new Date().toISOString().slice(0, 10);
