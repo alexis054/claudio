@@ -30,15 +30,16 @@ async function get(url, bin) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function listBulletins(html) {
-  // Busca cualquier enlace que apunte a un boletín (/bulletins/123, bulletins/123, con comillas simples o dobles)
+  // En SIBOM "Ver Boletín" es un formulario (<form action="/bulletins/16366">) y la fecha va ANTES del botón.
+  // También aceptamos enlaces <a href> por si cambian el diseño.
   const out = [], seen = new Set();
   const dates = [...html.matchAll(/Publicado\s+el\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/gi)].map((m) => ({ pos: m.index, iso: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` }));
-  for (const m of html.matchAll(/href\s*=\s*["']([^"']*bulletins?\/(\d+)(?:[^"']*)?)["']/gi)) {
+  for (const m of html.matchAll(/(?:action|href)\s*=\s*["']([^"']*bulletins?\/(\d+))["']/gi)) {
     const id = m[2]; if (seen.has(id)) continue; seen.add(id);
-    // la fecha más cercana (preferimos la que sigue al enlace, hasta 900 caracteres)
-    const after = dates.find((d) => d.pos > m.index && d.pos - m.index < 900);
-    const near = after || dates.slice().sort((x, y) => Math.abs(x.pos - m.index) - Math.abs(y.pos - m.index))[0];
-    out.push({ id, date: near && Math.abs(near.pos - m.index) < 900 ? near.iso : null });
+    const before = dates.filter((d) => d.pos < m.index && m.index - d.pos < 600).pop();   // la más cercana anterior
+    const after = dates.find((d) => d.pos > m.index && d.pos - m.index < 600);
+    const d = before || after;
+    out.push({ id, date: d ? d.iso : null });
   }
   return out.slice(0, MAX_BULLETINS);
 }
