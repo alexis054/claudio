@@ -165,3 +165,4 @@
 .hito-body { padding: var(--space-4); display: grid; gap: var(--space-2); align-content: start; }
 .hito .year { font-family: var(--font-display); font-size: var(--text-xl); color: var(--color-accent); }
 @media (prefers-reduced-motion: no-preference) { .track { scroll-behavior: smooth; } }
+

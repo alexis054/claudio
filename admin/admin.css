@@ -91,3 +91,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .imp-prev { margin: var(--space-2) 0 0; padding-left: 1.25rem; font-size: var(--text-sm); display: grid; gap: var(--space-2); }
 #imp-out .error ul { margin: var(--space-2) 0 0; padding-left: 1.1rem; font-weight: 500; font-size: var(--text-sm); }
 .count { color: var(--color-text-muted); margin: 0 0 var(--space-3); }
+
+.helper { border: 1px dashed var(--ink-500); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-3); }
+.helper summary { font-weight: 700; cursor: pointer; min-height: var(--target-min, 2.75rem); display: flex; align-items: center; }

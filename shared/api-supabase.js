@@ -24,6 +24,16 @@
     });
   }
 
+  function withImages(rows) {
+    var paths = rows.filter(function (r) { return r.image_path; }).map(function (r) { return r.image_path; });
+    if (!paths.length) return rows;
+    return sb.storage.from(BUCKET).createSignedUrls(paths, 3600).then(function (r) {
+      var m = {}; (r.data || []).forEach(function (x) { if (x.signedUrl) m[x.path] = x.signedUrl; });
+      rows.forEach(function (x) { x.image_url = m[x.image_path] || null; });
+      return rows;
+    });
+  }
+
   window.API = {
     mode: 'supabase', hints: [],
     signIn: function (id, pw) {
@@ -122,6 +132,23 @@
       })(rows.slice(i, i + 200));
       return chain;
     },
+    listNews: function () {
+      return sb.from('news').select('*').eq('published', true).order('published_at', { ascending: false }).limit(60).then(ok).then(withImages);
+    },
+    listNewsAdmin: function () { return sb.from('news').select('*').order('published', { ascending: true }).order('published_at', { ascending: false }).order('created_at', { ascending: false }).then(ok).then(withImages); },
+    saveNews: function (n, file) {
+      var up = Promise.resolve(n.image_path || null);
+      if (file) {
+        var path = 'news/' + Date.now() + '-' + safeName(file.name);
+        up = sb.storage.from(BUCKET).upload(path, file, { upsert: false }).then(function (r) { return r.error ? fail(r.error) : path; });
+      }
+      return up.then(function (path) {
+        var row = { title: n.title, summary: n.summary, area: n.area, kind: n.kind || '', source_name: n.source_name || '', source_url: n.source_url || '', published_at: n.published_at, published: !!n.published, image_path: path };
+        var r = n.id ? sb.from('news').update(row).eq('id', n.id) : sb.from('news').insert(row);
+        return r.then(function (x) { if (x.error) return fail(x.error); return true; });
+      });
+    },
+    deleteNews: function (id) { return sb.from('news').delete().eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
     deleteQuestion: function (id) { return sb.from('quiz_questions').delete().eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
     dashboard: function () {
       return Promise.all([

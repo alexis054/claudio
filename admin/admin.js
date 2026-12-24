@@ -72,7 +72,7 @@
   }
 
   /* ---------- shell ---------- */
-  var ROUTES = { panel: 'Panel', alumnos: 'Alumnos', contenido: 'Contenido', preguntas: 'Preguntas' };
+  var ROUTES = { panel: 'Panel', alumnos: 'Alumnos', contenido: 'Contenido', preguntas: 'Preguntas', noticias: 'Novedades' };
   function routeId() { var h = location.hash.slice(1); return ROUTES[h] || h.indexOf('contenido-') === 0 ? h : 'panel'; }
   function start(p) {
     me = p;
@@ -240,6 +240,30 @@
       });
     },
 
+    noticias: function () {
+      return API.listNewsAdmin().then(function (ns) {
+        var drafts = ns.filter(function (n) { return !n.published; }).length;
+        var html = head('Novedades', 'Cambios normativos que ven los alumnos en el campus. Cada novedad lleva el enlace a la fuente oficial.', '<div class="actions"><button class="btn btn-primary" id="new" type="button">Nueva novedad</button></div>') +
+          (drafts ? '<p class="count" role="status">' + drafts + (drafts === 1 ? ' borrador pendiente de revisión' : ' borradores pendientes de revisión') + '</p>' : '') +
+          (ns.length ? '<ul class="res-list">' + ns.map(function (n) {
+            return '<li class="res" data-id="' + esc(n.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + esc(n.title) + '</p><p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + '</p><p><span class="badge ' + (n.published ? 'ok' : 'off') + '">' + (n.published ? 'Publicada' : 'Borrador') + '</span>' + (n.auto ? ' <span class="badge warn">Automática</span>' : '') + '</p></div>' +
+              '<div class="actions">' + (n.published ? '' : '<button class="btn btn-primary btn-xs" data-a="ok">Aprobar</button>') + '<button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></li>';
+          }).join('') + '</ul>' : '<p class="empty">Todavía no cargaste novedades. Usá "Nueva novedad".</p>');
+        return {
+          html: html, bind: function (v) {
+            v.querySelector('#new').addEventListener('click', function () { newsForm(null); });
+            v.addEventListener('click', function (e) {
+              var b = e.target.closest('button[data-a]'); if (!b) return;
+              var n = ns.filter(function (x) { return x.id === b.closest('li').dataset.id; })[0];
+              if (b.dataset.a === 'edit') newsForm(n);
+              else if (b.dataset.a === 'ok') { n.published = true; API.saveNews(n).then(function () { toast('Novedad aprobada: ya la ven los alumnos'); refresh(); }, function (x) { toast(x.message, true); }); }
+              else confirmDlg('Eliminar novedad', '¿Eliminar esta novedad?', 'Eliminar').then(function (y) { if (y) API.deleteNews(n.id).then(function () { toast('Novedad eliminada'); refresh(); }, function (x) { toast(x.message, true); }); });
+            });
+          }
+        };
+      });
+    },
+
     preguntas: function () {
       return API.listQuestionsAdmin().then(function (qs) {
         var LIMIT = 100;
@@ -374,6 +398,49 @@
         // compactar opciones vacías y recalcular el índice de la correcta
         var idx = 0; for (var i = 0; i < correct; i++) if (all[i]) idx++;
         return API.saveQuestion({ id: q && q.id, question: f.question.value.trim(), options: o, correct: idx, explanation: f.explanation.value.trim(), published: f.published.checked }).then(function () { toast('Pregunta guardada'); refresh(); });
+      });
+  }
+
+  /* ---------- novedades ---------- */
+  var NEWS_AREAS = { nacional: 'Nacional', provincial: 'Provincia de Buenos Aires', zarate: 'Zárate', campana: 'Campana' };
+  // Arma un extracto breve y el tipo/número de la norma a partir del texto pegado. No usa IA ni servicios externos.
+  function briefFrom(raw) {
+    var t = String(raw || '').replace(/\s+/g, ' ').trim(), out = { kind: '', title: '', summary: '' };
+    var k = t.match(/\b(Ley|Decreto|Ordenanza|Resoluci[oó]n|Disposici[oó]n)\s*(?:N[°º.o]*\s*)?(\d[\d.]*(?:[\/-]\d+)?)/i);
+    if (k) { out.kind = k[1].charAt(0).toUpperCase() + k[1].slice(1).toLowerCase(); out.title = out.kind + ' ' + k[2]; }
+    var m = t.match(/art[ií]culo\s*1\s*[°º.o]*\s*[:.\-–]?\s*(.{20,})/i), src = m ? m[1].split(/\s+art[ií]culo\s*\d/i)[0] : t;
+    var sent = src.split(/(?<=[.;])\s+(?=[A-ZÁÉÍÓÚ¿¡])/), sum = '';
+    for (var i = 0; i < sent.length && sum.length < 220; i++) sum += (sum ? ' ' : '') + sent[i];
+    if (sum.length > 380) sum = sum.slice(0, 380).replace(/\s+\S*$/, '') + '…';
+    out.summary = sum; return out;
+  }
+  function newsForm(n) {
+    var today = new Date().toISOString().slice(0, 10);
+    formDlg(n ? 'Editar novedad' : 'Nueva novedad',
+      '<details class="helper"' + (n ? '' : ' open') + '><summary>Ayuda: armar el resumen desde el texto de la norma</summary>' +
+      field('n-raw', 'Pegá acá el texto de la norma', '<textarea id="n-raw" rows="4" placeholder="Copiá el texto desde la fuente oficial"></textarea>', 'Genera un extracto breve y detecta tipo y número. Es solo un punto de partida: revisalo y reescribilo en lenguaje simple.') +
+      '<button class="btn btn-ghost btn-sm" type="button" id="n-gen">Generar extracto</button></details>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-t', 'Título', '<input id="n-t" name="title" required maxlength="200" autocomplete="off" value="' + esc(n && n.title) + '">') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-k', 'Tipo de norma', '<input id="n-k" name="kind" maxlength="30" autocomplete="off" placeholder="Ley, Decreto, Ordenanza…" value="' + esc(n && n.kind) + '">') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-s', 'Resumen breve', '<textarea id="n-s" name="summary" required maxlength="1500">' + esc(n && n.summary) + '</textarea>', 'Qué cambia y a quién afecta, en pocas líneas.') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-a', 'Ámbito', '<select id="n-a" name="area">' + Object.keys(NEWS_AREAS).map(function (k) { return '<option value="' + k + '"' + (n && n.area === k ? ' selected' : '') + '>' + NEWS_AREAS[k] + '</option>'; }).join('') + '</select>') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-d', 'Fecha de la norma', '<input id="n-d" name="published_at" type="date" required value="' + esc((n && n.published_at) || today) + '">') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-i', 'Imagen (opcional)', '<input id="n-i" name="image" type="file" accept="image/jpeg,image/png,image/webp">', (n && n.image_path ? 'Ya tiene imagen; si subís otra, la reemplaza. ' : '') + 'Sin imagen se muestra un fondo de color según el ámbito. Máximo 3 MB.') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-fn', 'Fuente', '<input id="n-fn" name="source_name" maxlength="80" autocomplete="off" placeholder="Boletín Oficial, SIBOM…" value="' + esc(n && n.source_name) + '">') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('n-u', 'Enlace a la norma oficial', '<input id="n-u" name="source_url" type="url" required placeholder="https://…" value="' + esc(n && n.source_url) + '">', 'Obligatorio: toda novedad debe poder verificarse en la fuente.') + '</div>' +
+      '<label class="check"><input type="checkbox" name="published"' + (n && n.published ? ' checked' : '') + '> Publicada (la ven los alumnos). Desmarcá para dejarla como borrador.</label>',
+      'Guardar', function (f) {
+        if (!f.title.value.trim() || !f.summary.value.trim()) throw new Error('Completá título y resumen.');
+        if (!/^https?:\/\//i.test(f.source_url.value.trim())) throw new Error('El enlace a la fuente debe empezar con http:// o https://');
+        var file = f.image.files[0];
+        if (file && file.size > 3 * 1024 * 1024) throw new Error('La imagen pesa más de 3 MB.');
+        return API.saveNews({ id: n && n.id, image_path: n && n.image_path, title: f.title.value.trim(), summary: f.summary.value.trim(), area: f.area.value, kind: f.kind.value.trim(), source_name: f.source_name.value.trim(), source_url: f.source_url.value.trim(), published_at: f.published_at.value, published: f.published.checked }, file).then(function () { toast('Novedad guardada'); refresh(); });
+      }, function (f) {
+        f.querySelector('#n-gen').addEventListener('click', function () {
+          var r = briefFrom(f.querySelector('#n-raw').value); if (!r.summary) { toast('Pegá primero el texto de la norma.', true); return; }
+          f.summary.value = r.summary; if (r.kind && !f.kind.value) f.kind.value = r.kind; if (r.title && !f.title.value) f.title.value = r.title;
+          toast('Extracto generado: revisalo antes de guardar'); f.summary.focus();
+        });
       });
   }
 

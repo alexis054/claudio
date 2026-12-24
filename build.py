@@ -29,7 +29,7 @@ ICON = dict(
  fb='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:1.25rem;height:1.25rem"><path d="M13.5 21v-7.5H16l.5-3h-3V8.6c0-.9.3-1.6 1.6-1.6h1.5V4.3c-.3 0-1.2-.1-2.2-.1-2.3 0-3.9 1.4-3.9 4v2.3H7.9v3h2.6V21h3Z"/></svg>',
 )
 
-NAV = [("index.html#clases","Clases y cursos"),("examen.html","Cómo rendir"),("faq.html","Preguntas"),("contacto.html","Contacto")]
+NAV = [("examen.html","Cómo rendir"),("faq.html","Preguntas"),("contacto.html","Contacto")]
 
 def head(title, desc, page):
     return f'''<!doctype html>
@@ -67,7 +67,7 @@ def header(page):
       <img src="assets/logo-320.png" alt="" width="46" height="46">
       <span><small>Escuela de conductores</small>Claudio</span>
     </a>
-    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
     <nav class="site-nav" id="menu" aria-label="Principal">
       <ul>{items}</ul>
       <a class="btn btn-primary" href="campus/index.html">Campus virtual</a>
@@ -84,12 +84,11 @@ def footer():
   <div class="container">
     <div class="footer-grid">
       <div>
-        <div class="footer-brand"><img src="assets/logo-320.png" alt="" width="72" height="72"><p>Escuela de Conductores Claudio.<br>Zárate, Buenos Aires.<br>Clases de 8 a 20 h.</p></div>
+        <div class="footer-brand"><img src="assets/logo-320.png" alt="" width="72" height="72"><p>Escuela de Conductores Claudio.<br>Zárate y Campana, Buenos Aires.<br>Clases de 8 a 20 h.</p></div>
       </div>
       <nav aria-label="Secundario">
         <h2>Sitio</h2>
         <ul>
-          <li><a href="index.html#clases">Clases y cursos</a></li>
           <li><a href="examen.html">Cómo rendir el examen</a></li>
           <li><a href="faq.html">Preguntas frecuentes</a></li>
           <li><a href="campus/index.html">Campus virtual</a></li>
@@ -329,7 +328,7 @@ page("contacto.html", "Contacto e inscripción | Escuela de Conductores Claudio"
         <div><dt>Contacto</dt><dd>{CFG['contact_name']}<small>{CFG['contact_role']}</small></dd></div>
         <div><dt>Teléfono / WhatsApp</dt><dd>{CFG['phone_display']}</dd></div>
         <div><dt>Horario de clases</dt><dd>De 8 a 20 h</dd></div>
-        <div><dt>Ciudad</dt><dd>Zárate, Buenos Aires</dd></div>
+        <div><dt>Ciudades</dt><dd>Zárate y Campana, Buenos Aires</dd></div>
       </dl>
       <div class="contact-actions">{wa_btn}</div>
     </div>
@@ -344,4 +343,5 @@ page("contacto.html", "Contacto e inscripción | Escuela de Conductores Claudio"
   </div>
 </section>
 ''')
+
 print("páginas generadas")

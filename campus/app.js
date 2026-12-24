@@ -78,7 +78,7 @@
   /* ---------- menú dinámico (máx. pocas entradas de primer nivel: ley de Hick) ---------- */
   var CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>';
   var openGroups = {};
-  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Autocuestionarios', skel: 'list', d: 'Practicá preguntas del tipo del examen teórico.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
+  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Autocuestionarios', skel: 'list', d: 'Practicá preguntas del tipo del examen teórico.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
 
   function buildTree(list) {
     tree = []; subById = {}; list = list.map(function (x) { return Object.assign({}, x); });
@@ -102,7 +102,7 @@
       h += '<li><button class="nav-group-btn" type="button" aria-expanded="' + !!open + '" aria-controls="grp' + i + '" data-grp="' + i + '" data-sec="' + esc(t.id) + '">' + esc(t.title) + CHEV + '</button>' +
         '<ul class="nav-sub" id="grp' + i + '"' + (open ? '' : ' hidden') + '>' + t.subs.map(function (s) { return link('s-' + s.id, s.title, cur); }).join('') + '</ul></li>';
     });
-    return h + link('cuestionarios', 'Autocuestionarios', cur) + link('proxima-clase', 'Próxima clase', cur);
+    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Autocuestionarios', cur) + link('proxima-clase', 'Próxima clase', cur);
   }
 
   /* ---------- shell ---------- */
@@ -110,20 +110,35 @@
     session = s;
     API.listSections().then(function (list) { buildTree(list); }, function () { buildTree([]); }).then(function () {
       root.innerHTML =
-        '<div class="shell">' +
+        '<div class="shell has-tabbar">' +
         '<aside class="sidebar" id="sidebar" aria-label="Menú del campus">' +
         '<a class="sidebar-brand" href="#inicio"><img src="../assets/logo-320.png" alt="" width="44" height="44">Campus Claudio</a>' +
         '<nav aria-label="Campus"><ul id="nav"></ul></nav></aside>' +
         '<div class="scrim" id="scrim" hidden></div>' +
         '<div class="shell-body"><header class="topbar">' +
         '<button class="btn btn-outline btn-sm menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menú</button>' +
+        '<a class="top-brand" href="#inicio"><img src="../assets/logo-320.png" alt="" width="36" height="36"><span>Campus Claudio</span></a>' +
         '<div class="topbar-actions" style="margin-left:auto"><span class="who">' + esc(s.full_name || s.username) + '</span>' +
-        (s.role === 'admin' ? '<a class="btn btn-ghost btn-sm" href="../admin/index.html">Administración</a>' : '') +
-        '<button class="btn btn-ghost btn-sm" id="chpw" type="button">Contraseña</button>' +
-        '<button class="btn btn-ghost btn-sm" id="logout" type="button">Salir</button></div></header>' +
-        '<main class="campus-main" id="main" tabindex="-1"><div id="view"></div></main></div></div>';
+        '<div class="cfg"><button class="btn btn-ghost btn-sm cfg-btn" id="cfg-btn" type="button" aria-expanded="false" aria-controls="cfg-menu" aria-label="Configuración de la cuenta">' +
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>' +
+        '<div class="cfg-menu" id="cfg-menu" hidden><p class="cfg-who">' + esc(s.full_name || s.username) + '</p>' +
+        (s.role === 'admin' ? '<a class="cfg-item" href="../admin/index.html">Administración</a>' : '') +
+        '<button class="cfg-item" id="chpw" type="button">Cambiar contraseña</button>' +
+        '<button class="cfg-item" id="logout" type="button">Salir</button></div></div></div></header>' +
+        '<main class="campus-main" id="main" tabindex="-1"><div id="view"></div></main></div>' + '<nav class="tabbar" id="tabbar" aria-label="Secciones principales"><a href="#inicio" data-tab="inicio"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg><span>Inicio</span></a><a href="#novedades" data-tab="novedades"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5Z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg><span>Novedades</span></a><a href="#cuestionarios" data-tab="cuestionarios"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg><span>Practicar</span></a><a href="#proxima-clase" data-tab="proxima-clase"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span>Clase</span></a></nav>' + '</div>';
       document.getElementById('logout').addEventListener('click', logout);
-      document.getElementById('chpw').addEventListener('click', passwordDialog);
+      var cb = document.getElementById('cfg-btn'), cm = document.getElementById('cfg-menu');
+      function cfg(open, back) { cm.hidden = !open; cb.setAttribute('aria-expanded', String(open)); if (open) cm.querySelector('.cfg-item').focus(); else if (back) cb.focus(); }
+      cb.addEventListener('click', function () { cfg(cm.hidden); });
+      document.addEventListener('click', function (e) { if (!cm.hidden && !e.target.closest('.cfg')) cfg(false); });
+      cm.addEventListener('keydown', function (e) {
+        var it = Array.prototype.slice.call(cm.querySelectorAll('.cfg-item')), i = it.indexOf(document.activeElement);
+        if (e.key === 'Escape') { e.preventDefault(); cfg(false, true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); it[(i + 1) % it.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); it[(i + it.length - 1) % it.length].focus(); }
+        else if (e.key === 'Tab' && !e.shiftKey && i === it.length - 1) cfg(false);
+      });
+      document.getElementById('chpw').addEventListener('click', function () { cfg(false); passwordDialog(); });
       var sb = document.getElementById('sidebar'), scrim = document.getElementById('scrim'), mb = document.getElementById('menu-btn');
       function drawer(open) { sb.classList.toggle('is-open', open); scrim.hidden = !open; mb.setAttribute('aria-expanded', String(open)); if (open) sb.querySelector('a,button').focus(); }
       mb.addEventListener('click', function () { drawer(mb.getAttribute('aria-expanded') !== 'true'); });
@@ -150,7 +165,11 @@
 
   /* ---------- vistas ---------- */
   var cache = {};
-  function head(id) { var r = routeInfo(id); return '<div class="view-head"><h1 id="view-title" tabindex="-1">' + esc(r.t) + '</h1>' + (r.d ? '<p>' + esc(r.d) + '</p>' : '') + '</div>'; }
+  function head(id) {
+    var r = routeInfo(id), sub = subById[id], sib = '';
+    if (sub && sub.parent && sub.parent.subs.length > 1) sib = '<nav class="sub-tabs" aria-label="' + esc(sub.parent.title) + '">' + sub.parent.subs.map(function (x) { return '<a class="chip" href="#s-' + esc(x.id) + '"' + ('s-' + x.id === id ? ' aria-current="page"' : '') + '>' + esc(x.title) + '</a>'; }).join('') + '</nav>';
+    return '<div class="view-head"><h1 id="view-title" tabindex="-1">' + esc(r.t) + '</h1>' + (r.d ? '<p>' + esc(r.d) + '</p>' : '') + '</div>' + sib;
+  }
   function empty(t) { return '<p class="badge" style="font-size:var(--text-sm)">' + esc(t) + '</p>'; }
   function openBtn(it, label) {
     return (it.url || it.file_path) ? '<button class="btn btn-primary btn-sm" type="button" data-open="' + esc(it.id) + '">' + label + '<span class="visually-hidden">: ' + esc(it.title) + '</span></button>' : '<span class="badge">A cargar</span>';
@@ -360,14 +379,45 @@
 
   function inicioView() {
     var tiles = tree.map(function (t) { return ['s-' + t.subs[0].id, t.title, t.subs.slice(0, 3).map(function (s) { return s.title; }).join(', ')]; });
-    tiles.push(['cuestionarios', 'Autocuestionarios', 'Practicá para el examen teórico.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
+    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Autocuestionarios', 'Practicá para el examen teórico.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
     return '<div class="view-head"><h1 id="view-title" tabindex="-1">Hola, ' + esc((session.full_name || session.username).split(' ')[0]) + '</h1><p>Tu material de estudio, siempre disponible.</p></div>' +
       '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#' + t[0] + '"><h2>' + esc(t[1]) + '</h2><p>' + esc(t[2]) + '</p></a>'; }).join('') + '</div>';
+  }
+
+  /* ---------- novedades ---------- */
+  var NEWS_AREAS = { nacional: 'Nacional', provincial: 'Provincia de Buenos Aires', zarate: 'Zárate', campana: 'Campana' };
+  function newsDate(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } }
+  function newsCards(l) {
+    if (!l.length) return '<p class="empty">No hay novedades en este ámbito por ahora.</p>';
+    return l.map(function (n, i) {
+      var u = /^https?:\/\//i.test(n.source_url || '') ? n.source_url : '';
+      var img = n.image_url ? '<img class="news-img" src="' + esc(n.image_url) + '" alt="" loading="lazy">' : '<div class="news-img news-ph news-ph-' + esc(n.area) + '" aria-hidden="true"><span>' + esc(n.kind || NEWS_AREAS[n.area] || '') + '</span></div>';
+      return '<article class="news-card' + (i === 0 ? ' is-lead' : '') + '">' + img + '<div class="news-body"><div class="news-meta"><span class="news-area">' + esc(NEWS_AREAS[n.area] || n.area) + '</span><time datetime="' + esc(n.published_at) + '">' + esc(newsDate(n.published_at)) + '</time></div>' +
+        '<h2>' + esc(n.title) + '</h2><p>' + esc(n.summary) + '</p>' +
+        (u ? '<a class="news-src" href="' + esc(u) + '" target="_blank" rel="noopener">Ver la norma oficial' + (n.source_name ? ' (' + esc(n.source_name) + ')' : '') + '<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</div></article>';
+    }).join('');
+  }
+  function newsView(items) {
+    if (!items.length) return '<p class="empty">Todavía no hay novedades. Cuando haya cambios en las normas, los vas a ver acá.</p>';
+    var html = '<div class="news-filters" role="group" aria-label="Filtrar por ámbito" id="news-filters"><button type="button" class="chip" data-area="" aria-pressed="true">Todas</button>' +
+      Object.keys(NEWS_AREAS).filter(function (k) { return items.some(function (n) { return n.area === k; }); }).map(function (k) { return '<button type="button" class="chip" data-area="' + k + '" aria-pressed="false">' + NEWS_AREAS[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="news-list" id="news-list" aria-live="polite">' + newsCards(items) + '</div>' +
+      '<p class="news-disclaimer">Son resúmenes informativos de la escuela. Vale siempre el texto oficial de la norma: usá el enlace a la fuente.</p>';
+    setTimeout(function () {
+      var bar = document.getElementById('news-filters'), box = document.getElementById('news-list'); if (!bar) return;
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-area]'); if (!b) return;
+        bar.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        box.innerHTML = newsCards(items.filter(function (n) { return !b.dataset.area || n.area === b.dataset.area; }));
+      });
+    }, 0);
+    return html;
   }
 
   function content(id) {
     if (id === 'inicio') return Promise.resolve(inicioView());
     if (id === 'proxima-clase') return Promise.resolve(head(id) + proximaView());
+    if (id === 'novedades') return API.listNews().then(function (n) { return head(id) + newsView(n); });
     if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + quizView(q); });
     var sub = subById[id];
     return API.listContent(sub.id).then(function (items) {
@@ -380,6 +430,7 @@
     var id = routeId(), view = document.getElementById('view'); if (!view) return;
     var info = routeInfo(id);
     document.getElementById('nav').innerHTML = navHtml(id);
+    document.querySelectorAll('#tabbar a').forEach(function (a) { if (a.dataset.tab === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = info.t + ' | Campus Claudio';
     var my = ++token;
     view.setAttribute('aria-busy', 'true');
