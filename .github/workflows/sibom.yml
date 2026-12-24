@@ -1,0 +1,26 @@
+name: Buscar normas en SIBOM
+on:
+  schedule:
+    - cron: '30 9 * * *'   # todos los días, 06:30 hora de Argentina
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Probar sin guardar nada (1 = sí)'
+        default: '1'
+permissions:
+  contents: read
+jobs:
+  recolectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: node supabase/collector/sibom.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || '0' }}
