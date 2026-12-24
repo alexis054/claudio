@@ -15,7 +15,8 @@ alter table public.news add column if not exists kind text not null default ''; 
 alter table public.news add column if not exists image_path text;                      -- foto en el bucket privado campus-files
 alter table public.news add column if not exists auto boolean not null default false;  -- true = lo cargó un proceso automático (borrador)
 alter table public.news add column if not exists source_ref text;                      -- identificador único de la norma, evita duplicados
-create unique index if not exists news_source_ref_key on public.news (source_ref) where source_ref is not null;
+drop index if exists public.news_source_ref_key;
+create unique index news_source_ref_key on public.news (source_ref);   -- varios NULL permitidos; las automáticas no se repiten
 create index if not exists news_published_idx on public.news (published, published_at desc);
 
 alter table public.news enable row level security;

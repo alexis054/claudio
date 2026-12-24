@@ -1,0 +1,125 @@
+// Recolector de normas de tránsito en SIBOM (Zárate y Campana).
+// Lee los últimos boletines, separa las normas, se queda con las de tránsito y las guarda como BORRADOR en Supabase.
+// Nada se publica solo: hay que aprobarlo desde el panel de administración.
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const BASE = (process.env.SIBOM_BASE || 'https://sibom.slyt.gba.gob.ar').replace(/\/$/, '');
+const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const DRY = process.env.DRY_RUN === '1' || process.env.DRY_RUN === 'true';
+const MAX_BULLETINS = +(process.env.MAX_BULLETINS || 8);   // por municipio, los más recientes
+const MAX_DAYS = +(process.env.MAX_DAYS || 45);            // ignora boletines más viejos que esto
+const CITIES = [{ id: 134, name: 'Zárate', area: 'zarate' }, { id: 18, name: 'Campana', area: 'campana' }];
+
+const STRONG = [/tr[áa]nsito/i, /licencias? (de|para) conducir/i, /seguridad vial/i, /24\.?449/i, /13\.?927/i, /estacionamiento medido/i, /escuelas? de conductores/i, /infracci[óo]n(es)? de tr[áa]nsito/i, /juzgado de faltas/i, /ciclov[íi]a/i, /sem[áa]foro/i];
+const WEAK = [/veh[íi]culo/i, /velocidad/i, /estacionamiento/i, /transporte/i, /remis/i, /\btaxi/i, /motocicleta|motovehículo|motovehiculo/i, /bicicleta/i, /circulaci[óo]n/i, /sentido de circulaci/i, /mano [úu]nica/i, /conductor/i, /sendas? peatonal/i, /\bcasco\b/i];
+const HEAD = /^[ \t]*(ORDENANZA|DECRETO(?:\s+(?:H\.?C\.?D\.?|DE))?|RESOLUCI[ÓO]N)\s*(?:N[º°o.]*\s*)?(\d[\d.]*\s*(?:[\/-]\s*\d{2,4})?)/gim;
+
+const log = (...a) => console.log(...a);
+async function get(url, bin) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'EscuelaClaudio-recolector/1.0 (+escueladeconductoresclaudio.com.ar)' } });
+  if (!r.ok) throw new Error(`${r.status} en ${url}`);
+  return bin ? Buffer.from(await r.arrayBuffer()) : r.text();
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function listBulletins(html) {
+  const out = [], seen = new Set();
+  const re = /href="[^"]*\/bulletins\/(\d+)[^"]*"[\s\S]{0,800}?Publicado el\s*(\d{2})\/(\d{2})\/(\d{4})/g;
+  let m;
+  while ((m = re.exec(html))) {
+    if (seen.has(m[1])) continue; seen.add(m[1]);
+    out.push({ id: m[1], date: `${m[4]}-${m[3]}-${m[2]}` });
+  }
+  if (!out.length) { // sin fecha: igual tomamos los enlaces
+    for (const x of html.matchAll(/href="[^"]*\/bulletins\/(\d+)/g)) if (!seen.has(x[1])) { seen.add(x[1]); out.push({ id: x[1], date: null }); }
+  }
+  return out.slice(0, MAX_BULLETINS);
+}
+
+function pdfPages(buf) {
+  const dir = mkdtempSync(join(tmpdir(), 'sibom-')), f = join(dir, 'b.pdf');
+  writeFileSync(f, buf);
+  const txt = execFileSync('pdftotext', ['-layout', f, '-'], { maxBuffer: 200 * 1024 * 1024 }).toString('utf8');
+  return txt.split('\f');
+}
+
+function splitNorms(pages) {
+  // Une todo el texto marcando en qué página empieza cada norma.
+  let full = '', starts = [];
+  pages.forEach((p, i) => { starts.push({ pos: full.length, page: i + 1 }); full += p + '\n'; });
+  const pageAt = (pos) => { let pg = 1; for (const s of starts) if (s.pos <= pos) pg = s.page; return pg; };
+  const heads = [...full.matchAll(HEAD)].map((m) => ({ pos: m.index, kind: m[1], num: m[2].replace(/\s+/g, '') }));
+  return heads.map((h, i) => ({ ...h, page: pageAt(h.pos), text: full.slice(h.pos, i + 1 < heads.length ? heads[i + 1].pos : full.length) }));
+}
+
+function relevant(t) {
+  const s = STRONG.filter((r) => r.test(t)).length, w = WEAK.filter((r) => r.test(t)).length;
+  return s >= 1 || w >= 3;
+}
+function brief(raw) {
+  const t = raw.replace(/\s+/g, ' ').trim();
+  const m = t.match(/art[ií]culo\s*1\s*[°º.o]*\s*[:.\-–]?\s*(.{20,})/i);
+  const src = m ? m[1].split(/\s+art[ií]culo\s*\d/i)[0] : t;
+  const sent = src.split(/(?<=[.;])\s+(?=[A-ZÁÉÍÓÚ¿¡])/);
+  let sum = ''; for (let i = 0; i < sent.length && sum.length < 220; i++) sum += (sum ? ' ' : '') + sent[i];
+  if (sum.length > 380) sum = sum.slice(0, 380).replace(/\s+\S*$/, '') + '…';
+  return sum;
+}
+function subject(text) {
+  const lines = text.split('\n').slice(1, 8).map((l) => l.trim()).filter(Boolean);
+  const l = lines.find((x) => x.length > 12 && x.length < 140 && x === x.toUpperCase() && !/^(VISTO|CONSIDERANDO)/.test(x));
+  return l ? l.charAt(0) + l.slice(1).toLowerCase() : '';
+}
+const kindName = (k) => { const x = k.toUpperCase(); return x.startsWith('ORDEN') ? 'Ordenanza' : x.startsWith('RESOL') ? 'Resolución' : x.includes('HCD') || x.includes('H.C.D') ? 'Decreto HCD' : 'Decreto'; };
+
+async function insert(rows) {
+  if (!rows.length) return 0;
+  const r = await fetch(`${SB_URL}/rest/v1/news?on_conflict=source_ref`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=representation' },
+    body: JSON.stringify(rows),
+  });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  return (await r.json()).length;
+}
+
+let problems = 0, created = 0;
+if (!DRY && (!SB_URL || !SB_KEY)) { console.error('Faltan SUPABASE_URL y SUPABASE_SERVICE_KEY (o usá DRY_RUN=1).'); process.exit(2); }
+const today = new Date().toISOString().slice(0, 10);
+
+for (const c of CITIES) {
+  try {
+    const html = await get(`${BASE}/cities/${c.id}`);
+    const bs = listBulletins(html);
+    log(`\n== ${c.name}: ${bs.length} boletines en la lista`);
+    if (!bs.length) { console.error(`  ✗ No encontré boletines en la página de ${c.name}: ¿cambió el formato de SIBOM?`); problems++; continue; }
+    for (const b of bs) {
+      if (b.date && (Date.parse(today) - Date.parse(b.date)) / 864e5 > MAX_DAYS) { log(`  - boletín ${b.id} (${b.date}): muy viejo, se omite`); continue; }
+      try {
+        await sleep(1500);
+        const pages = pdfPages(await get(`${BASE}/bulletins/${b.id}.pdf`, true));
+        const norms = splitNorms(pages), hits = norms.filter((n) => relevant(n.text));
+        log(`  - boletín ${b.id} (${b.date || 's/fecha'}): ${pages.length} págs, ${norms.length} normas, ${hits.length} de tránsito`);
+        const rows = hits.map((n) => {
+          const kind = kindName(n.kind), sub = subject(n.text);
+          return {
+            title: `${kind} ${n.num}${sub ? ' – ' + sub : ''} (${c.name})`.slice(0, 200),
+            summary: brief(n.text) || 'Revisar el texto de la norma.',
+            area: c.area, kind, source_name: `SIBOM ${c.name}`,
+            source_url: `${BASE}/bulletins/${b.id}.pdf#page=${n.page}`,
+            published_at: b.date || today, published: false, auto: true,
+            source_ref: `sibom:${c.id}:${b.id}:${kind}-${n.num}`,
+          };
+        });
+        for (const r of rows) log(`      · ${r.title}`);
+        if (!DRY) log(`      → ${await insert(rows)} nuevos borradores (el resto ya estaba cargado)`);
+      } catch (e) { console.error(`  ✗ boletín ${b.id}: ${e.message}`); problems++; }
+    }
+  } catch (e) { console.error(`✗ ${c.name}: ${e.message}`); problems++; }
+}
+log(`\nFin. Problemas: ${problems}.`);
+if (problems) process.exit(1); // GitHub avisa por mail cuando falla: así no creemos que "no hubo novedades"
