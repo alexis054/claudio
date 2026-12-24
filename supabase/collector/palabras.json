@@ -1,0 +1,14 @@
+{
+  "_ayuda": "Editá este archivo directo en GitHub (lápiz). No distingue mayúsculas ni tildes, y 'conductor' también encuentra 'conductores'. Si una palabra trae norma de más, sacala o pasala a 'debiles'.",
+  "fuertes": [
+    "tránsito", "licencia de conducir", "licencias de conducir", "licencia para conducir", "seguridad vial", "24.449", "24449", "13.927", "13927",
+    "estacionamiento medido", "escuela de conductores", "escuelas de conductores", "infracción de tránsito", "infracciones de tránsito",
+    "juzgado de faltas", "ciclovía", "semáforo", "código de tránsito", "agencia de seguridad vial", "licencia nacional de conducir",
+    "vtv", "verificación técnica vehicular", "radar", "fotomulta", "alcoholemia", "motovehículo", "motocicleta", "casco"
+  ],
+  "debiles": [
+    "vehículo", "velocidad", "estacionamiento", "transporte", "remis", "taxi", "bicicleta", "circulación", "sentido de circulación",
+    "mano única", "conductor", "senda peatonal", "colectivo", "camión", "carga y descarga", "peatonal", "vial", "calle", "avenida", "obras viales"
+  ],
+  "minimo_debiles": 3
+}

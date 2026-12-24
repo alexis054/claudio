@@ -2,7 +2,7 @@
 // Lee los últimos boletines, separa las normas, se queda con las de tránsito y las guarda como BORRADOR en Supabase.
 // Nada se publica solo: hay que aprobarlo desde el panel de administración.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, readFileSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,8 +14,11 @@ const MAX_BULLETINS = +(process.env.MAX_BULLETINS || 8);   // por municipio, los
 const MAX_DAYS = +(process.env.MAX_DAYS || 45);            // ignora boletines más viejos que esto
 const CITIES = [{ id: 134, name: 'Zárate', area: 'zarate' }, { id: 18, name: 'Campana', area: 'campana' }];
 
-const STRONG = [/tr[áa]nsito/i, /licencias? (de|para) conducir/i, /seguridad vial/i, /24\.?449/i, /13\.?927/i, /estacionamiento medido/i, /escuelas? de conductores/i, /infracci[óo]n(es)? de tr[áa]nsito/i, /juzgado de faltas/i, /ciclov[íi]a/i, /sem[áa]foro/i];
-const WEAK = [/veh[íi]culo/i, /velocidad/i, /estacionamiento/i, /transporte/i, /remis/i, /\btaxi/i, /motocicleta|motovehículo|motovehiculo/i, /bicicleta/i, /circulaci[óo]n/i, /sentido de circulaci/i, /mano [úu]nica/i, /conductor/i, /sendas? peatonal/i, /\bcasco\b/i];
+const PAL = JSON.parse(readFileSync(new URL('./palabras.json', import.meta.url), 'utf8'));
+const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const esc = (t) => norm(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
+const mk = (list) => list.map((w) => ({ w, re: new RegExp('(^|[^a-z0-9])' + esc(w), 'i') })); // prefijo: 'conductor' encuentra 'conductores'
+const STRONG = mk(PAL.fuertes), WEAK = mk(PAL.debiles), MIN_WEAK = PAL.minimo_debiles ?? 3;
 const HEAD = /^[ \t]*(ORDENANZA|DECRETO(?:\s+(?:H\.?C\.?D\.?|DE))?|RESOLUCI[ÓO]N)\s*(?:N[º°o.]*\s*)?(\d[\d.]*\s*(?:[\/-]\s*\d{2,4})?)/gim;
 
 const log = (...a) => console.log(...a);
@@ -56,9 +59,11 @@ function splitNorms(pages) {
   return heads.map((h, i) => ({ ...h, page: pageAt(h.pos), text: full.slice(h.pos, i + 1 < heads.length ? heads[i + 1].pos : full.length) }));
 }
 
-function relevant(t) {
-  const s = STRONG.filter((r) => r.test(t)).length, w = WEAK.filter((r) => r.test(t)).length;
-  return s >= 1 || w >= 3;
+// 'si' = va como borrador; 'revisar' = coincidencia débil (se lista aparte para mirar a mano); 'no' = sin relación
+function classify(raw) {
+  const t = norm(raw), s = STRONG.filter((x) => x.re.test(t)).map((x) => x.w), w = WEAK.filter((x) => x.re.test(t)).map((x) => x.w);
+  if (s.length || w.length >= MIN_WEAK) return { v: 'si', why: [...s, ...w] };
+  return w.length ? { v: 'revisar', why: w } : { v: 'no', why: [] };
 }
 function brief(raw) {
   const t = raw.replace(/\s+/g, ' ').trim();
@@ -87,7 +92,7 @@ async function insert(rows) {
   return (await r.json()).length;
 }
 
-let problems = 0, created = 0;
+let problems = 0, total = 0; const review = [];
 if (!DRY && (!SB_URL || !SB_KEY)) { console.error('Faltan SUPABASE_URL y SUPABASE_SERVICE_KEY (o usá DRY_RUN=1).'); process.exit(2); }
 const today = new Date().toISOString().slice(0, 10);
 
@@ -102,7 +107,9 @@ for (const c of CITIES) {
       try {
         await sleep(1500);
         const pages = pdfPages(await get(`${BASE}/bulletins/${b.id}.pdf`, true));
-        const norms = splitNorms(pages), hits = norms.filter((n) => relevant(n.text));
+        const norms = splitNorms(pages).map((n) => ({ ...n, c: classify(n.text) })), hits = norms.filter((n) => n.c.v === 'si');
+        for (const n of norms.filter((x) => x.c.v === 'revisar')) review.push(`${c.name} – ${kindName(n.kind)} ${n.num} (${n.c.why.join(', ')}): ${BASE}/bulletins/${b.id}.pdf#page=${n.page}`);
+        total += norms.length;
         log(`  - boletín ${b.id} (${b.date || 's/fecha'}): ${pages.length} págs, ${norms.length} normas, ${hits.length} de tránsito`);
         const rows = hits.map((n) => {
           const kind = kindName(n.kind), sub = subject(n.text);
@@ -121,5 +128,9 @@ for (const c of CITIES) {
     }
   } catch (e) { console.error(`✗ ${c.name}: ${e.message}`); problems++; }
 }
-log(`\nFin. Problemas: ${problems}.`);
+log(`\nFin. Normas leídas: ${total}. Problemas: ${problems}.`);
+if (review.length) {
+  log(`\nCoincidencias débiles, NO cargadas (miralas a mano si querés):`); review.forEach((r) => log('  · ' + r));
+}
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Búsqueda en SIBOM\n- Normas leídas: **${total}**\n- Problemas: **${problems}**\n` + (review.length ? `\n### Coincidencias débiles (no cargadas)\n` + review.map((r) => '- ' + r).join('\n') + '\n' : ''));
 if (problems) process.exit(1); // GitHub avisa por mail cuando falla: así no creemos que "no hubo novedades"
