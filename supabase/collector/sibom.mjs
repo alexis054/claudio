@@ -177,6 +177,11 @@ try {
   const r = await m.run({ classify, insert, get, pdfPages, splitNorms, brief, subject, kindName, DRY, today, log, review, DAYS: +(process.env.BOPBA_DAYS || AJ.dias_boletin_provincial || 7) });
   problems += r.problems; total += r.read;
 } catch (e) { console.error(`✗ Boletín Oficial provincial: ${e.message}`); problems++; }
+try {
+  const m = await import('./bo-nacion.mjs');
+  const r = await m.run({ classify, insert, get, brief, subject, DRY, today, log, review, DAYS: +(process.env.BONAC_DAYS || AJ.dias_boletin_nacional || 3) });
+  problems += r.problems; total += r.read;
+} catch (e) { console.error(`✗ Boletín Oficial de la Nación: ${e.message}`); problems++; }
 
 log(`\nFin. Normas leídas: ${total}. Problemas: ${problems}.`);
 if (review.length) {
