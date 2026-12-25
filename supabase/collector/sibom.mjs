@@ -27,7 +27,7 @@ const HEAD = /^[ \t]*(ORDENANZA|DECRETO(?:\s+(?:H\.?C\.?D\.?|DE))?|RESOLUCI[ÓO]
 
 const log = (...a) => console.log(...a);
 async function get(url, bin) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'EscuelaClaudio-recolector/1.0 (+escueladeconductoresclaudio.com.ar)' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(120000), headers: { 'User-Agent': 'EscuelaClaudio-recolector/1.0 (+escueladeconductoresclaudio.com.ar)' } });
   if (!r.ok) throw new Error(`${r.status} en ${url}`);
   return bin ? Buffer.from(await r.arrayBuffer()) : r.text();
 }
@@ -172,6 +172,11 @@ try {
   const r = await m.run({ classify, insert, get, DRY, MAX_DAYS, today, log, review });
   problems += r.problems; total += r.read;
 } catch (e) { console.error(`✗ Leyes provinciales: ${e.message}`); problems++; }
+try {
+  const m = await import('./bo-pba.mjs');
+  const r = await m.run({ classify, insert, get, pdfPages, splitNorms, brief, subject, kindName, DRY, today, log, review, DAYS: +(process.env.BOPBA_DAYS || AJ.dias_boletin_provincial || 7) });
+  problems += r.problems; total += r.read;
+} catch (e) { console.error(`✗ Boletín Oficial provincial: ${e.message}`); problems++; }
 
 log(`\nFin. Normas leídas: ${total}. Problemas: ${problems}.`);
 if (review.length) {

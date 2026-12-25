@@ -1,6 +1,7 @@
 {
   "_ayuda": "Podés editar estos números directo en GitHub (lápiz). Para una prueba de memoria, subí los dos valores (por ejemplo 120 días y 10 páginas) y corré el flujo con 'Probar sin guardar' en 1.",
-  "dias_hacia_atras": 120,
-  "paginas_leyes_provincia": 10,
-  "boletines_por_municipio": 8
+  "dias_hacia_atras": 45,
+  "paginas_leyes_provincia": 3,
+  "boletines_por_municipio": 8,
+  "dias_boletin_provincial": 7
 }
