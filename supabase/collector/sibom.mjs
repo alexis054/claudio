@@ -164,6 +164,13 @@ for (const c of CITIES) {
     }
   } catch (e) { console.error(`✗ ${c.name}: ${e.message}`); problems++; }
 }
+// Fuentes provinciales (si algo falla acá no frena el resto)
+try {
+  const m = await import('./leyes-pba.mjs');
+  const r = await m.run({ classify, insert, get, DRY, MAX_DAYS, today, log, review });
+  problems += r.problems; total += r.read;
+} catch (e) { console.error(`✗ Leyes provinciales: ${e.message}`); problems++; }
+
 log(`\nFin. Normas leídas: ${total}. Problemas: ${problems}.`);
 if (review.length) {
   log(`\nDudosas (cargadas en el panel, sección 'Para revisar'):`); review.forEach((r) => log('  · ' + r));
