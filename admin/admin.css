@@ -107,3 +107,15 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .news-open { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-300, #bbb); text-underline-offset: 3px; }
 .news-open:hover { text-decoration-color: currentColor; }
 .news-open:focus-visible { outline: 3px solid var(--ink-900); outline-offset: 2px; }
+
+/* Novedades (admin): texto a todo el ancho y botones abajo en celular */
+.res-news { grid-template-columns: minmax(0, 1fr) auto; }
+.res-news .q-text { font-weight: 800; line-height: 1.3; }
+.res-news .news-sum { -webkit-line-clamp: 5; line-height: 1.5; }
+@media (max-width: 40em) {
+  .res-news { grid-template-columns: minmax(0, 1fr); }
+  .res-news .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .res-news .actions .btn { flex: 1 1 auto; min-height: 2.75rem; }
+  .res-news .news-sum { font-size: 1rem; color: var(--color-text); -webkit-line-clamp: 6; }
+  .review-box { padding: var(--space-3); }
+}
