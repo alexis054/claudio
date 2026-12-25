@@ -12,8 +12,10 @@ let SB_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace
 if (SB_URL && !/^https?:\/\//i.test(SB_URL)) SB_URL = 'https://' + SB_URL;
 const SB_KEY = (process.env.SUPABASE_SERVICE_KEY || '').trim();
 const DRY = process.env.DRY_RUN === '1' || process.env.DRY_RUN === 'true';
-const MAX_BULLETINS = +(process.env.MAX_BULLETINS || 8);   // por municipio, los más recientes
-const MAX_DAYS = +(process.env.MAX_DAYS || 45);            // ignora boletines más viejos que esto
+let AJ = {}; try { AJ = JSON.parse(readFileSync(new URL('./ajustes.json', import.meta.url), 'utf8')); } catch { /* sin ajustes: valores por defecto */ }
+const MAX_BULLETINS = +(process.env.MAX_BULLETINS || AJ.boletines_por_municipio || 8);   // por municipio, los más recientes
+const MAX_DAYS = +(process.env.MAX_DAYS || AJ.dias_hacia_atras || 45);                    // ignora lo más viejo que esto
+process.env.PBA_PAGES = process.env.PBA_PAGES || String(AJ.paginas_leyes_provincia || 3);
 const CITIES = [{ id: 134, name: 'Zárate', area: 'zarate' }, { id: 18, name: 'Campana', area: 'campana' }];
 
 const PAL = JSON.parse(readFileSync(new URL('./palabras.json', import.meta.url), 'utf8'));

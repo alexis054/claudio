@@ -21,7 +21,7 @@ export function parseLaws(html) {
     const chunk = strip(html.slice(m.index, next ? Math.max(m.index + 1, html.lastIndexOf('<', next.index)) : html.length));
     const res = chunk.match(/Resumen\s*:?\s*(.+)$/i);
     const pub = chunk.match(/publicaci[óo]n\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i) || chunk.match(/promulgaci[óo]n\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-    out.push({ num, year: m[2], id: m[4], path: m[1].replace(/^https?:\/\/normas\.gba\.gob\.ar/i, ''), resumen: res ? res[1].replace(/\b(Fecha de|Boletín|Texto)\b.*$/i, '').trim() : '', date: pub ? `${pub[3]}-${pub[2]}-${pub[1]}` : null });
+    out.push({ num, year: m[2], id: m[4], path: m[1].replace(/^https?:\/\/normas\.gba\.gob\.ar/i, ''), resumen: res ? res[1].replace(/\s(Fecha de [a-záéíóú]+|Boletín Oficial|Tipo de publicaci[óo]n|Observaciones)\s*:.*$/i, '').trim() : '', date: pub ? `${pub[3]}-${pub[2]}-${pub[1]}` : null });
   }
   return out;
 }
@@ -34,11 +34,14 @@ export async function run({ classify, insert, get, DRY, MAX_DAYS, today, log, re
     try { const html = await get(`${BASE}/ultimas-leyes?page=${p}`); const l = parseLaws(html); if (!l.length && p === 1) { console.error('  ✗ No encontré leyes en la página: ¿cambió el formato de normas.gba.gob.ar?'); diag(html); problems++; } laws.push(...l); }
     catch (e) { console.error(`  ✗ página ${p}: ${e.message}`); problems++; }
   }
-  const rows = [];
+  const rows = []; let sinResumen = 0, viejas = 0;
+  log(`  ${laws.length} leyes en las páginas leídas (${laws[laws.length - 1]?.date || '?'} la más vieja).`);
   for (const l of laws) {
-    if (l.date && (Date.parse(today) - Date.parse(l.date)) / 864e5 > MAX_DAYS) continue;
+    if (l.date && (Date.parse(today) - Date.parse(l.date)) / 864e5 > MAX_DAYS) { viejas++; continue; }
     read++;
+    if (!l.resumen) sinResumen++;
     const c = classify(l.resumen || '');
+    log(`    ${c.v === 'si' ? 'SÍ    ' : c.v === 'revisar' ? 'DUDOSA' : 'no    '} Ley ${l.num} (${l.date || 's/fecha'}): ${(l.resumen || '(sin resumen)').slice(0, 90)}`);
     if (c.v === 'no') continue;
     if (c.v === 'revisar') review.push(`Provincia – Ley ${l.num} (${c.why.join(', ')}): ${BASE}${l.path}`);
     const res = sentence(l.resumen);
@@ -48,6 +51,8 @@ export async function run({ classify, insert, get, DRY, MAX_DAYS, today, log, re
       published_at: l.date || today, published: false, auto: true, review: c.v === 'revisar', source_ref: `pba:ley:${l.num}`,
     });
   }
+  if (viejas) log(`  (${viejas} leyes más viejas que el límite de días: omitidas)`);
+  if (read && sinResumen > read / 2) { console.error('  ✗ Más de la mitad de las leyes salieron sin resumen: el lector no está interpretando bien la página.'); diag(laws.length ? '' : ''); problems++; }
   log(`  ${read} leyes recientes leídas, ${rows.length} para revisar`);
   for (const r of rows) log(`      ${r.review ? '? (dudosa)' : '·'} ${r.title}`);
   if (!DRY && rows.length) log(`      → ${await insert(rows)} nuevos borradores (el resto ya estaba cargado)`);
