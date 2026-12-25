@@ -135,6 +135,11 @@
     listNews: function () {
       return sb.from('news').select('*').eq('published', true).order('published_at', { ascending: false }).limit(60).then(ok).then(withImages);
     },
+    listFavorites: function () { return sb.from('news_favorites').select('news_id').then(ok).then(function (r) { return r.map(function (x) { return x.news_id; }); }); },
+    setFavorite: function (newsId, on) {
+      var q = on ? sb.from('news_favorites').insert({ news_id: newsId }) : sb.from('news_favorites').delete().eq('news_id', newsId);
+      return q.then(function (r) { if (r.error && !/duplicate/i.test(r.error.message)) return fail(r.error); return true; });
+    },
     listNewsAdmin: function () { return sb.from('news').select('*').eq('dismissed', false).order('published', { ascending: true }).order('published_at', { ascending: false }).order('created_at', { ascending: false }).then(ok).then(withImages); },
     saveNews: function (n, file) {
       var up = Promise.resolve(n.image_path || null);

@@ -143,6 +143,8 @@
       save(); return wait(list.length);
     },
     listNews: function () { return wait((db().news || []).filter(function (n) { return n.published; }).sort(function (a, b) { return a.published_at < b.published_at ? 1 : -1; })); },
+    listFavorites: function () { var d = db(); d.favs = d.favs || {}; return wait((d.favs[current] || []).slice()); },
+    setFavorite: function (id, on) { var d = db(); d.favs = d.favs || {}; var l = (d.favs[current] || []).filter(function (x) { return x !== id; }); if (on) l.push(id); d.favs[current] = l; save(); return wait(true); },
     listNewsAdmin: function () { needAdmin(); return wait((db().news || []).filter(function (n) { return !n.dismissed; }).sort(function (a, b) { return (a.published === b.published ? 0 : a.published ? 1 : -1) || (a.published_at < b.published_at ? 1 : -1); })); },
     saveNews: function (n, file) {
       needAdmin(); var d = db(); d.news = d.news || []; var row = d.news.filter(function (x) { return x.id === n.id; })[0];

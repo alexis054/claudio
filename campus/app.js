@@ -387,37 +387,64 @@
   /* ---------- novedades ---------- */
   var NEWS_AREAS = { nacional: 'Nacional', provincial: 'Provincia de Buenos Aires', zarate: 'Zárate', campana: 'Campana' };
   function newsDate(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } }
-  function newsCards(l) {
-    if (!l.length) return '<p class="empty">No hay novedades en este ámbito por ahora.</p>';
-    return l.map(function (n, i) {
-      var u = /^https?:\/\//i.test(n.source_url || '') ? n.source_url : '';
-      var img = n.image_url ? '<img class="news-img" src="' + esc(n.image_url) + '" alt="" loading="lazy">' : '<div class="news-img news-ph news-ph-' + esc(n.area) + '" aria-hidden="true"><span>' + esc(n.kind || NEWS_AREAS[n.area] || '') + '</span></div>';
-      return '<article class="news-card' + (i === 0 ? ' is-lead' : '') + '">' + img + '<div class="news-body"><div class="news-meta"><span class="news-area">' + esc(NEWS_AREAS[n.area] || n.area) + '</span><time datetime="' + esc(n.published_at) + '">' + esc(newsDate(n.published_at)) + '</time></div>' +
-        '<h2>' + esc(n.title) + '</h2><p>' + esc(n.summary) + '</p>' +
-        (u ? '<a class="news-src" href="' + esc(u) + '" target="_blank" rel="noopener">Ver la norma oficial' + (n.source_name ? ' (' + esc(n.source_name) + ')' : '') + '<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</div></article>';
+  function newsDateShort(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } }
+  var STAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  var STAR_OFF = STAR.replace('fill="currentColor"', 'fill="none"');
+  function newsRows(l, favs, expanded) {
+    if (!l.length) return '<p class="empty">No hay novedades para mostrar.</p>';
+    return l.map(function (n) {
+      var u = /^https?:\/\//i.test(n.source_url || '') ? n.source_url : '', fav = favs.indexOf(n.id) >= 0, open = expanded.indexOf(n.id) >= 0;
+      var thumb = n.image_url ? '<img class="news-thumb" src="' + esc(n.image_url) + '" alt="" loading="lazy">' : '<span class="news-thumb news-ph news-ph-' + esc(n.area) + '" aria-hidden="true">' + esc((n.kind || NEWS_AREAS[n.area] || '').slice(0, 3)) + '</span>';
+      return '<article class="news-row' + (open ? ' is-open' : '') + '" data-id="' + esc(n.id) + '">' +
+        '<button type="button" class="news-main" data-a="toggle" aria-expanded="' + open + '">' + thumb +
+        '<span class="news-text"><span class="news-meta"><span class="news-area">' + esc(({ provincial: 'Provincia' })[n.area] || NEWS_AREAS[n.area] || n.area) + '</span><time datetime="' + esc(n.published_at) + '">' + esc(newsDateShort(n.published_at)) + '</time></span>' +
+        '<span class="news-title">' + esc(n.title) + '</span>' +
+        '<span class="news-sum">' + esc(n.summary) + '</span></span></button>' +
+        '<button type="button" class="news-fav" data-a="fav" aria-pressed="' + fav + '" aria-label="' + (fav ? 'Quitar de favoritas: ' : 'Marcar como favorita: ') + esc(n.title) + '">' + (fav ? STAR : STAR_OFF) + '</button>' +
+        (u ? '<a class="news-src" href="' + esc(u) + '" target="_blank" rel="noopener">Ver la norma oficial' + (n.source_name ? ' (' + esc(n.source_name) + ')' : '') + '<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</article>';
     }).join('');
   }
-  function newsView(items) {
+  function newsView(items, favIds) {
     if (!items.length) return '<p class="empty">Todavía no hay novedades. Cuando haya cambios en las normas, los vas a ver acá.</p>';
-    var html = '<div class="news-filters" role="group" aria-label="Filtrar por ámbito" id="news-filters"><button type="button" class="chip" data-area="" aria-pressed="true">Todas</button>' +
+    var favs = favIds.slice(), expanded = [], area = '', onlyFav = false, shown = 10;
+    var html = '<div class="news-filters" role="group" aria-label="Filtrar novedades" id="news-filters"><button type="button" class="chip" data-area="" aria-pressed="true">Todas</button>' +
+      '<button type="button" class="chip" data-fav="1" aria-pressed="false">★ Favoritas</button>' +
       Object.keys(NEWS_AREAS).filter(function (k) { return items.some(function (n) { return n.area === k; }); }).map(function (k) { return '<button type="button" class="chip" data-area="' + k + '" aria-pressed="false">' + NEWS_AREAS[k] + '</button>'; }).join('') + '</div>' +
-      '<div class="news-list" id="news-list" aria-live="polite">' + newsCards(items) + '</div>' +
+      '<p class="news-msg" id="news-msg" role="status"></p><div class="news-list" id="news-list" aria-live="polite"></div><button type="button" class="btn btn-outline news-more" id="news-more" hidden>Ver más novedades</button>' +
       '<p class="news-disclaimer">Son resúmenes informativos de la escuela. Vale siempre el texto oficial de la norma: usá el enlace a la fuente.</p>';
-    setTimeout(function () {
-      var bar = document.getElementById('news-filters'), box = document.getElementById('news-list'); if (!bar) return;
+    (function init(tries) {
+      var bar = document.getElementById('news-filters'), box = document.getElementById('news-list'), more = document.getElementById('news-more');
+      if (!bar) { if (tries < 40) setTimeout(function () { init(tries + 1); }, 50); return; }   // espera a que la vista esté en pantalla
+      function draw() {
+        var l = items.filter(function (n) { return (!area || n.area === area) && (!onlyFav || favs.indexOf(n.id) >= 0); });
+        box.innerHTML = l.length ? newsRows(l.slice(0, shown), favs, expanded) : '<p class="empty">' + (onlyFav ? 'Todavía no marcaste favoritas. Tocá la estrella de una novedad.' : 'No hay novedades en este ámbito por ahora.') + '</p>';
+        more.hidden = l.length <= shown;
+      }
       bar.addEventListener('click', function (e) {
-        var b = e.target.closest('button[data-area]'); if (!b) return;
-        bar.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-        box.innerHTML = newsCards(items.filter(function (n) { return !b.dataset.area || n.area === b.dataset.area; }));
+        var b = e.target.closest('button'); if (!b) return;
+        bar.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        b.setAttribute('aria-pressed', 'true'); onlyFav = !!b.dataset.fav; area = b.dataset.area || ''; shown = 10; draw();
       });
-    }, 0);
+      more.addEventListener('click', function () { shown += 10; draw(); });
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-a]'); if (!b) return;
+        var id = b.closest('.news-row').dataset.id;
+        if (b.dataset.a === 'toggle') { var i = expanded.indexOf(id); if (i >= 0) expanded.splice(i, 1); else expanded.push(id); draw(); var again = box.querySelector('[data-id="' + id + '"] .news-main'); if (again) again.focus(); }
+        else {
+          var on = favs.indexOf(id) < 0; if (on) favs.push(id); else favs.splice(favs.indexOf(id), 1); draw();
+          var f = box.querySelector('[data-id="' + id + '"] .news-fav'); if (f) f.focus();
+          API.setFavorite(id, on).catch(function () { if (on) favs.splice(favs.indexOf(id), 1); else favs.push(id); draw(); document.getElementById('news-msg').textContent = 'No pudimos guardar la favorita. Probá de nuevo.'; });
+        }
+      });
+      draw();
+    })(0);
     return html;
   }
 
   function content(id) {
     if (id === 'inicio') return Promise.resolve(inicioView());
     if (id === 'proxima-clase') return Promise.resolve(head(id) + proximaView());
-    if (id === 'novedades') return API.listNews().then(function (n) { return head(id) + newsView(n); });
+    if (id === 'novedades') return Promise.all([API.listNews(), API.listFavorites().catch(function () { return []; })]).then(function (r) { return head(id) + newsView(r[0], r[1]); });
     if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + quizView(q); });
     var sub = subById[id];
     return API.listContent(sub.id).then(function (items) {

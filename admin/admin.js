@@ -246,12 +246,12 @@
         var drafts = ns.filter(function (n) { return !n.published; }).length;
         var html = head('Novedades', 'Cambios normativos que ven los alumnos en el campus. Cada novedad lleva el enlace a la fuente oficial.', '<div class="actions"><button class="btn btn-primary" id="new" type="button">Nueva novedad</button></div>') +
           (rev.length ? '<section class="review-box" aria-labelledby="rv-t"><h2 id="rv-t">Para revisar (' + rev.length + ')</h2><p>El buscador no está seguro de estas. Abrí la norma si hace falta y decidí.</p><ul class="res-list">' + rev.map(function (n) {
-            return '<li class="res" data-id="' + esc(n.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + esc(n.title) + '</p><p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + (n.source_url ? ' · <a href="' + esc(n.source_url) + '" target="_blank" rel="noopener">Ver norma<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</p></div>' +
+            return '<li class="res" data-id="' + esc(n.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + newsLink(n) + '</p>' + (n.summary ? '<p class="news-sum">' + esc(n.summary) + '</p>' : '') + '<p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + (n.source_url ? ' · <a href="' + esc(n.source_url) + '" target="_blank" rel="noopener">Ver norma<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</p></div>' +
               '<div class="actions"><button class="btn btn-primary btn-xs" data-a="keep">Es novedad</button><button class="btn btn-ghost btn-xs" data-a="no">Descartar</button></div></li>';
           }).join('') + '</ul></section>' : '') +
           (drafts ? '<p class="count" role="status">' + drafts + (drafts === 1 ? ' borrador pendiente de revisión' : ' borradores pendientes de revisión') + '</p>' : '') +
           (ns.length ? '<ul class="res-list">' + ns.map(function (n) {
-            return '<li class="res" data-id="' + esc(n.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + esc(n.title) + '</p><p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + '</p><p><span class="badge ' + (n.published ? 'ok' : 'off') + '">' + (n.published ? 'Publicada' : 'Borrador') + '</span>' + (n.auto ? ' <span class="badge warn">Automática</span>' : '') + '</p></div>' +
+            return '<li class="res" data-id="' + esc(n.id) + '" style="grid-template-columns:1fr auto"><div><p class="q-text">' + newsLink(n) + '</p>' + (n.summary ? '<p class="news-sum">' + esc(n.summary) + '</p>' : '') + '<p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + '</p><p><span class="badge ' + (n.published ? 'ok' : 'off') + '">' + (n.published ? 'Publicada' : 'Borrador') + '</span>' + (n.auto ? ' <span class="badge warn">Automática</span>' : '') + '</p></div>' +
               '<div class="actions">' + (n.published ? '' : '<button class="btn btn-primary btn-xs" data-a="ok">Aprobar</button>') + '<button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></li>';
           }).join('') + '</ul>' : (rev.length ? '' : '<p class="empty">Todavía no cargaste novedades. Usá "Nueva novedad".</p>'));
         function bad(x) { toast(x.message, true); }
@@ -415,6 +415,10 @@
   }
 
   /* ---------- novedades ---------- */
+  // El título abre la norma oficial en otra pestaña (si tiene enlace), sin entrar a editar.
+  function newsLink(n) {
+    return /^https?:\/\//i.test(n.source_url || '') ? '<a class="news-open" href="' + esc(n.source_url) + '" target="_blank" rel="noopener">' + esc(n.title) + '<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (abre la norma en otra pestaña)</span></a>' : esc(n.title);
+  }
   var NEWS_AREAS = { nacional: 'Nacional', provincial: 'Provincia de Buenos Aires', zarate: 'Zárate', campana: 'Campana' };
   // Arma un extracto breve y el tipo/número de la norma a partir del texto pegado. No usa IA ni servicios externos.
   function briefFrom(raw) {

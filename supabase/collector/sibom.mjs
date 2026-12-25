@@ -75,24 +75,40 @@ function classify(raw) {
   if (s.length || w.length >= MIN_WEAK) return { v: 'si', why: [...s, ...w] };
   return w.length ? { v: 'revisar', why: w } : { v: 'no', why: [] };
 }
+// Texto "limpio" de la norma: sin el encabezado (Ordenanza Nº…), sin la fecha de cabecera ni pies de página
+function bodyOf(raw) {
+  let t = raw.replace(/\s+/g, ' ').trim();
+  t = t.replace(/^(ORDENANZA|DECRETO(?:\s+(?:H\.?C\.?D\.?|DE))?|RESOLUCI[ÓO]N)\s*(?:N[º°o.]*\s*)?\d[\d.]*\s*(?:[\/-]\s*\d{2,4})?/i, '');
+  t = t.replace(/^[\s\-–:.,]*(?:[A-ZÁÉÍÓÚa-záéíóúñ ]{3,25},\s*)?\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+\d{4}[\s.,:-]*/i, '');
+  t = t.replace(/(Municipio de [A-Za-záéíóúñ ]+)?\s*Bolet[íi]n Oficial[^.]{0,40}P[áa]g\.?\s*\d+/gi, ' ');
+  t = t.replace(/Publicad[oa]\s+en\s+versi[óo]n\s+extractada\.?/gi, ' ');
+  return t.replace(/^(Expte\.?|Corresp\.?\s*Expte\.?)[^.]{0,40}\.?\s*/i, '').trim();
+}
+function cutClean(x, max) {
+  if (x.length <= max) return x;
+  const cut = x.slice(0, max), br = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf('; '), cut.lastIndexOf(': '));
+  let r = br > max * 0.55 ? cut.slice(0, br) : cut.replace(/\s+\S*$/, '');
+  r = r.replace(/(\s+(de|del|la|el|los|las|y|e|a|al|en|por|que|para|con|o|u|su|sus|un|una))+$/i, '');   // no terminar en "de…"
+  return r + '…';
+}
 function brief(raw) {
-  const t = raw.replace(/\s+/g, ' ').trim();
+  const t = bodyOf(raw);
   const m = t.match(/art[ií]culo\s*1\s*[°º.o]*\s*[:.\-–]?\s*(.{20,})/i);
-  const src = m ? m[1].split(/\s+art[ií]culo\s*\d/i)[0] : t;
+  const src = m ? m[1].split(/\s+art[ií]culo\s*\d/i)[0] : t.replace(/^(VISTO|CONSIDERANDO)\s*:?\s*/i, '');
   const sent = src.split(/(?<=[.;])\s+(?=[A-ZÁÉÍÓÚ¿¡])/);
-  let sum = ''; for (let i = 0; i < sent.length && sum.length < 220; i++) sum += (sum ? ' ' : '') + sent[i];
-  if (sum.length > 380) sum = sum.slice(0, 380).replace(/\s+\S*$/, '') + '…';
-  return sum;
+  let sum = ''; for (let i = 0; i < sent.length && sum.length < 260; i++) sum += (sum ? ' ' : '') + sent[i];
+  sum = cutClean(sum, 420);
+  return sum.length >= 25 ? sum : 'Publicada en versión extractada: abrí el enlace para leer el texto completo.';
 }
 function subject(text) {
-  // 1) línea en mayúsculas debajo del encabezado (el "asunto"), 2) si no hay, el comienzo del Artículo 1°
+  // 1) línea en mayúsculas debajo del encabezado (el "asunto"), 2) comienzo del Artículo 1°, 3) comienzo del texto
   const lines = text.split('\n').slice(1, 10).map((l) => l.trim()).filter(Boolean);
   const caps = lines.find((x) => x.length > 12 && x.length < 140 && x === x.toUpperCase() && /[A-ZÁÉÍÓÚ]{4}/.test(x) && !/^(VISTO|CONSIDERANDO|ARTICULO|ARTÍCULO|REGISTRESE|REG[ÍI]STRESE)/.test(x));
   if (caps) return caps.charAt(0) + caps.slice(1).toLowerCase();
-  const t = text.replace(/\s+/g, ' ');
+  const t = bodyOf(text);
   const m = t.match(/art[ií]culo\s*1\s*[°º.o]*\s*[:.\-–]?\s*(.{15,})/i);
-  if (m) { const x = m[1]; return x.length > 110 ? x.slice(0, 110).replace(/\s+\S*$/, '') + '…' : x; }
-  return '';
+  const src = (m ? m[1] : t.replace(/^(VISTO|CONSIDERANDO)\s*:?\s*/i, '')).split(/\s+art[ií]culo\s*\d/i)[0];
+  return src.length >= 15 ? cutClean(src, 100) : '';
 }
 const kindName = (k) => { const x = k.toUpperCase(); return x.startsWith('ORDEN') ? 'Ordenanza' : x.startsWith('RESOL') ? 'Resolución' : x.includes('HCD') || x.includes('H.C.D') ? 'Decreto HCD' : 'Decreto'; };
 
@@ -134,7 +150,7 @@ for (const c of CITIES) {
         const rows = hits.map((n) => {
           const kind = kindName(n.kind), sub = subject(n.text);
           return {
-            title: `${kind} ${n.num}${sub ? ' – ' + sub : ''} (${c.name})`.slice(0, 200),
+            title: `${kind} ${n.num}${sub ? ' – ' + sub : ''}`.slice(0, 200),
             summary: brief(n.text) || 'Revisar el texto de la norma.',
             area: c.area, kind, source_name: `SIBOM ${c.name}`,
             source_url: `${BASE}/bulletins/${b.id}.pdf#page=${n.page}`,

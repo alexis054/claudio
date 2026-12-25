@@ -31,3 +31,18 @@ create policy "news_student_read" on public.news for select to authenticated
   using ((published and exists (select 1 from public.profiles where id = auth.uid() and active)) or public.is_admin());
 create policy "news_admin_write" on public.news for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+
+-- Favoritas de cada alumno (privadas: cada uno ve solo las suyas).
+create table if not exists public.news_favorites (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  news_id uuid not null references public.news(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, news_id)
+);
+alter table public.news_favorites enable row level security;
+drop policy if exists "fav_own_read" on public.news_favorites;
+drop policy if exists "fav_own_insert" on public.news_favorites;
+drop policy if exists "fav_own_delete" on public.news_favorites;
+create policy "fav_own_read" on public.news_favorites for select to authenticated using (user_id = auth.uid());
+create policy "fav_own_insert" on public.news_favorites for insert to authenticated with check (user_id = auth.uid());
+create policy "fav_own_delete" on public.news_favorites for delete to authenticated using (user_id = auth.uid());
