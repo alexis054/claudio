@@ -4,5 +4,6 @@
   "paginas_leyes_provincia": 3,
   "boletines_por_municipio": 8,
   "dias_boletin_provincial": 7,
-  "dias_boletin_nacional": 3
+  "dias_boletin_nacional": 2,
+  "espera_nacion_segundos": 24
 }

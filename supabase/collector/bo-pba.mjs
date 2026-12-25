@@ -22,6 +22,7 @@ export function parseEditions(html) {
   return [...out.values()];
 }
 
+const soloSi = (c) => (c.v === 'revisar' ? { v: 'no', why: [] } : c); // en boletines grandes, una o dos palabras débiles son puro ruido
 export async function run(ctx) {
   const { classify, insert, get, pdfPages, splitNorms, brief, subject, kindName, DRY, today, log, review, DAYS } = ctx;
   let problems = 0, read = 0, edRead = 0;
@@ -42,7 +43,7 @@ export async function run(ctx) {
     try {
       await new Promise((r) => setTimeout(r, 1500));
       const pages = pdfPages(await get(`${BASE}/secciones/${e.id}/descargar`, true));
-      const norms = splitNorms(pages).map((n) => { const t = n.text.split(FIN)[0].slice(0, MAX_CHARS); return { ...n, text: t, c: classify(t) }; });
+      const norms = splitNorms(pages).map((n) => { const t = n.text.split(FIN)[0].slice(0, MAX_CHARS); return { ...n, text: t, c: soloSi(classify(t)) }; });
       const hits = norms.filter((n) => n.c.v !== 'no'); edRead++; read += norms.length;
       for (const n of norms.filter((x) => x.c.v === 'revisar')) review.push(`Provincia – ${kindName(n.kind)} ${n.num} (${n.c.why.join(', ')}): ${BASE}/secciones/${e.id}/ver#page=${n.page}`);
       log(`  - edición ${e.num} (${e.date || 's/fecha'}): ${pages.length} págs, ${norms.length} normas, ${hits.filter((n) => n.c.v === 'si').length} de tránsito, ${hits.filter((n) => n.c.v === 'revisar').length} dudosas`);
@@ -50,7 +51,7 @@ export async function run(ctx) {
         title: `${kind} ${n.num}${sub ? ' – ' + sub : ''} (Provincia)`.slice(0, 200), summary: brief(n.text) || 'Revisar el texto de la norma.',
         area: 'provincial', kind, source_name: 'Boletín Oficial PBA', source_url: `${BASE}/secciones/${e.id}/ver#page=${n.page}`,
         published_at: e.date || today, published: false, auto: true, review: n.c.v === 'revisar', source_ref: `pba:bo:${e.num}:${kind}-${n.num}` }; });
-      for (const r of rows) log(`      ${r.review ? '? (dudosa)' : '·'} ${r.title}`);
+      for (const [i, r] of rows.entries()) log(`      · ${r.title}  [${hits[i].c.why.join(', ')}]`);
       if (!DRY && rows.length) log(`      → ${await insert(rows)} nuevos borradores (el resto ya estaba cargado)`);
     } catch (err) { console.error(`  ✗ edición ${e.num}: ${err.message}`); problems++; }
   }

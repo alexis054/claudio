@@ -21,7 +21,7 @@ const CITIES = [{ id: 134, name: 'Zárate', area: 'zarate' }, { id: 18, name: 'C
 const PAL = JSON.parse(readFileSync(new URL('./palabras.json', import.meta.url), 'utf8'));
 const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const esc = (t) => norm(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
-const mk = (list) => list.map((w) => ({ w, re: new RegExp('(^|[^a-z0-9])' + esc(w), 'i') })); // prefijo: 'conductor' encuentra 'conductores'
+const mk = (list) => list.map((w) => ({ w, re: new RegExp('(^|[^a-z0-9])' + esc(w) + (/\d$/.test(w) ? '(?![0-9]|\\.\\d)' : ''), 'i') })); // prefijo: 'conductor' encuentra 'conductores'
 const STRONG = mk(PAL.fuertes), WEAK = mk(PAL.debiles), MIN_WEAK = PAL.minimo_debiles ?? 3;
 const HEAD = /^[ \t]*(ORDENANZA|DECRETO(?:\s+(?:H\.?C\.?D\.?|DE))?|RESOLUCI[ÓO]N)\s*(?:N[º°o.]*\s*)?(\d[\d.]*\s*(?:[\/-]\s*\d{2,4})?)/gim;
 
@@ -73,7 +73,7 @@ function splitNorms(pages) {
 
 // 'si' = va como borrador; 'revisar' = coincidencia débil (se lista aparte para mirar a mano); 'no' = sin relación
 function classify(raw) {
-  const t = norm(raw), s = STRONG.filter((x) => x.re.test(t)).map((x) => x.w), w = WEAK.filter((x) => x.re.test(t)).map((x) => x.w);
+  const t = norm(raw).replace(/\b(convenios?|contratos?|acuerdos?|negociacion(?:es)?|seguros?)\s+colectiv\w*/g, ' '), s = STRONG.filter((x) => x.re.test(t)).map((x) => x.w), w = WEAK.filter((x) => x.re.test(t)).map((x) => x.w);
   if (s.length || w.length >= MIN_WEAK) return { v: 'si', why: [...s, ...w] };
   return w.length ? { v: 'revisar', why: w } : { v: 'no', why: [] };
 }
@@ -178,8 +178,9 @@ try {
   problems += r.problems; total += r.read;
 } catch (e) { console.error(`✗ Boletín Oficial provincial: ${e.message}`); problems++; }
 try {
+  if (AJ.espera_nacion_segundos && !process.env.BONAC_ESPERA) process.env.BONAC_ESPERA = String(AJ.espera_nacion_segundos);
   const m = await import('./bo-nacion.mjs');
-  const r = await m.run({ classify, insert, get, brief, subject, DRY, today, log, review, DAYS: +(process.env.BONAC_DAYS || AJ.dias_boletin_nacional || 3) });
+  const r = await m.run({ classify, insert, get, brief, subject, DRY, today, log, review, DAYS: +(process.env.BONAC_DAYS || AJ.dias_boletin_nacional || 2) });
   problems += r.problems; total += r.read;
 } catch (e) { console.error(`✗ Boletín Oficial de la Nación: ${e.message}`); problems++; }
 
