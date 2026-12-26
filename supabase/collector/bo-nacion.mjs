@@ -41,7 +41,11 @@ export async function run(ctx) {
   }
   log(`  ${avisos.size} avisos encontrados en el período`);
   if (!avisos.size) { console.error('  ✗ No pude listar avisos del Boletín Nacional (ver diagnóstico arriba).'); return { problems: 1, read: 0 }; }
-  for (const a of [...avisos.values()].sort((x, y) => (+y.id) - (+x.id))) {
+  const lista = [...avisos.values()].sort((x, y) => (+y.id) - (+x.id));
+  log(`  Leyendo uno por uno con ${ESPERA / 1000} s de pausa: tarda unos ${Math.ceil(lista.length * ESPERA / 60000)} min. Sin novedades no se imprime nada, es normal.`);
+  let n = 0;
+  for (const a of lista) {
+    if (++n % 5 === 0) log(`  … ${n}/${lista.length} avisos revisados`);
     try {
       await new Promise((r) => setTimeout(r, ESPERA));
       const url = `${BASE}/detalleAviso/primera/${a.id}${a.date ? '/' + a.date : ''}`, d = parseDetail(await getRetry(url));
