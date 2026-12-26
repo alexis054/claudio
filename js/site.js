@@ -43,6 +43,6 @@
 (function () {
   var road = document.querySelector('.road'); if (!road) return;
   if (!('IntersectionObserver' in window)) { road.classList.add('is-in'); return; }
-  var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { road.classList.add('is-in'); io.disconnect(); } }, { threshold: 0.6 });
+  var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { road.classList.add('is-in'); io.disconnect(); } }, { threshold: 0.4 });
   io.observe(road);
 })();

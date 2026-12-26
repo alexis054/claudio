@@ -172,9 +172,9 @@
 @media (prefers-reduced-motion: no-preference) { .track { scroll-behavior: smooth; } }
 
 
-/* Camioneta: llega una sola vez al aparecer en pantalla */
-.road { position: relative; height: 5.5rem; overflow: hidden; border-bottom: 3px dashed var(--color-border); background: var(--color-bg); }
-.road-truck { position: absolute; bottom: -2px; right: max(var(--space-5), calc(50% - 34rem)); width: clamp(6.5rem, 22vw, 9rem); height: auto; transform: translateX(calc(-100vw)); }
-.road.is-in .road-truck { animation: truck-in 2.4s cubic-bezier(.2,.7,.3,1) forwards; }
+/* Camioneta: maneja por la línea amarilla de las tarjetas, una sola vez al aparecer */
+.road { position: relative; height: clamp(3.75rem, 12vw, 5.25rem); overflow: hidden; margin-bottom: calc(-1 * var(--space-2) - 0.4rem); pointer-events: none; }
+.road-truck { position: absolute; bottom: 0; right: var(--space-4); width: clamp(6.5rem, 22vw, 9rem); height: auto; transform: translateX(-100vw); }
+.road.is-in .road-truck { animation: truck-in 2.6s cubic-bezier(.2,.7,.3,1) forwards; }
 @keyframes truck-in { 0% { transform: translateX(-100vw); } 85% { transform: translateX(6px); } 100% { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { .road-truck { transform: none; } .road.is-in .road-truck { animation: none; } }
