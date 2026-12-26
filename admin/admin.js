@@ -95,13 +95,15 @@
     var base = id.indexOf('contenido-') === 0 ? 'contenido' : id;
     document.getElementById('nav').innerHTML = Object.keys(ROUTES).map(function (k) { return '<li><a class="nav-link" href="#' + k + '"' + (k === base ? ' aria-current="page"' : '') + '>' + ROUTES[k] + '</a></li>'; }).join('');
     document.title = ROUTES[base] + ' | Administración';
-    var my = ++token; view.setAttribute('aria-busy', 'true'); view.innerHTML = skeleton();
+    var my = ++token; view.setAttribute('aria-busy', 'true'); if (keepY === null) view.innerHTML = skeleton();
     (base === 'contenido' && id !== 'contenido' ? VIEWS.subseccion(id.slice(10)) : VIEWS[id]()).then(function (html) {
       if (my !== token) return; view.removeAttribute('aria-busy'); view.innerHTML = '<div>' + html.html + '</div>'; if (html.bind) html.bind(view.firstChild);
+      if (keepY !== null) { window.scrollTo(0, keepY); keepY = null; }
       if (first !== true) { var h = document.getElementById('view-title'); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
-    }).catch(function (x) { if (my !== token) return; view.removeAttribute('aria-busy'); view.innerHTML = '<div class="view-head"><h1 id="view-title" tabindex="-1">No se pudo cargar</h1><p>' + esc(x.message) + '</p></div><button class="btn btn-primary" onclick="location.reload()">Reintentar</button>'; });
+    }).catch(function (x) { if (my !== token) return; keepY = null; view.removeAttribute('aria-busy'); view.innerHTML = '<div class="view-head"><h1 id="view-title" tabindex="-1">No se pudo cargar</h1><p>' + esc(x.message) + '</p></div><button class="btn btn-primary" onclick="location.reload()">Reintentar</button>'; });
   }
-  function refresh() { route(true); }
+  var keepY = null;
+  function refresh() { keepY = window.scrollY; route(true); }
   function head(t, d, action) { return '<div class="view-head"><h1 id="view-title" tabindex="-1">' + esc(t) + '</h1>' + (d ? '<p>' + esc(d) + '</p>' : '') + (action || '') + '</div>'; }
 
   /* ---------- estadísticas ---------- */
@@ -242,18 +244,19 @@
 
     noticias: function () {
       return API.listNewsAdmin().then(function (all) {
-        var rev = all.filter(function (n) { return n.review && !n.published; }), ns = all.filter(function (n) { return !(n.review && !n.published); });
+        var rev = all.filter(function (n) { return n.review && !n.published; }), ns = all.filter(function (n) { return !(n.review && !n.published); }).sort(function (a, b) { return (a.published ? 1 : 0) - (b.published ? 1 : 0); });
         var drafts = ns.filter(function (n) { return !n.published; }).length;
         var html = head('Novedades', 'Cambios normativos que ven los alumnos en el campus. Cada novedad lleva el enlace a la fuente oficial.', '<div class="actions"><button class="btn btn-primary" id="new" type="button">Nueva novedad</button></div>') +
-          (rev.length ? '<section class="review-box" aria-labelledby="rv-t"><h2 id="rv-t">Para revisar (' + rev.length + ')</h2><p>El buscador no está seguro de estas. Abrí la norma si hace falta y decidí.</p><ul class="res-list">' + rev.map(function (n) {
-            return '<li class="res res-news" data-id="' + esc(n.id) + '"><div><p class="q-text">' + newsLink(n) + '</p>' + (n.summary ? '<p class="news-sum">' + esc(n.summary) + '</p>' : '') + '<p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + (n.source_url ? ' · <a href="' + esc(n.source_url) + '" target="_blank" rel="noopener">Ver norma<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</p></div>' +
-              '<div class="actions"><button class="btn btn-primary btn-xs" data-a="keep">Es novedad</button><button class="btn btn-ghost btn-xs" data-a="no">Descartar</button></div></li>';
-          }).join('') + '</ul></section>' : '') +
+          
           (drafts ? '<p class="count" role="status">' + drafts + (drafts === 1 ? ' borrador pendiente de revisión' : ' borradores pendientes de revisión') + '</p>' : '') +
           (ns.length ? '<ul class="res-list">' + ns.map(function (n) {
             return '<li class="res res-news" data-id="' + esc(n.id) + '"><div><p class="q-text">' + newsLink(n) + '</p>' + (n.summary ? '<p class="news-sum">' + esc(n.summary) + '</p>' : '') + '<p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + '</p><p><span class="badge ' + (n.published ? 'ok' : 'off') + '">' + (n.published ? 'Publicada' : 'Borrador') + '</span>' + (n.auto ? ' <span class="badge warn">Automática</span>' : '') + '</p></div>' +
               '<div class="actions">' + (n.published ? '' : '<button class="btn btn-primary btn-xs" data-a="ok">Aprobar</button>') + '<button class="btn btn-ghost btn-xs" data-a="edit">Editar</button><button class="btn btn-ghost btn-xs" data-a="del">Eliminar</button></div></li>';
-          }).join('') + '</ul>' : (rev.length ? '' : '<p class="empty">Todavía no cargaste novedades. Usá "Nueva novedad".</p>'));
+          }).join('') + '</ul>' : (rev.length ? '' : '<p class="empty">Todavía no cargaste novedades. Usá "Nueva novedad".</p>')) +
+          (rev.length ? '<section class="review-box" aria-labelledby="rv-t"><h2 id="rv-t">Para revisar (' + rev.length + ')</h2><p>El buscador no está seguro de estas. Abrí la norma si hace falta y decidí.</p><ul class="res-list">' + rev.map(function (n) {
+            return '<li class="res res-news" data-id="' + esc(n.id) + '"><div><p class="q-text">' + newsLink(n) + '</p>' + (n.summary ? '<p class="news-sum">' + esc(n.summary) + '</p>' : '') + '<p>' + esc(NEWS_AREAS[n.area] || n.area) + ' · ' + esc(n.published_at) + (n.source_url ? ' · <a href="' + esc(n.source_url) + '" target="_blank" rel="noopener">Ver norma<span class="visually-hidden"> (se abre en otra pestaña)</span></a>' : '') + '</p></div>' +
+              '<div class="actions"><button class="btn btn-primary btn-xs" data-a="keep">Es novedad</button><button class="btn btn-ghost btn-xs" data-a="no">Descartar</button></div></li>';
+          }).join('') + '</ul></section>' : '');
         function bad(x) { toast(x.message, true); }
         return {
           html: html, bind: function (v) {
