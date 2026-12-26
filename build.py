@@ -213,6 +213,8 @@ page("index.html", "Escuela de Conductores Claudio | Clases de manejo en Zárate
   </div>
 </section>
 
+<div class="road" aria-hidden="true"><img class="road-truck" src="assets/camioneta.png" alt="" width="452" height="200" loading="lazy"></div>
+
 <section class="section section-alt" id="cursos" aria-labelledby="cursos-t">
   <div class="container">
     <div class="section-head"><h2 id="cursos-t">Elegí tu curso</h2></div>
