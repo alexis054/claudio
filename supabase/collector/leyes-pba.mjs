@@ -21,7 +21,7 @@ export function parseLaws(html) {
     const chunk = strip(html.slice(m.index, next ? Math.max(m.index + 1, html.lastIndexOf('<', next.index)) : html.length));
     const res = chunk.match(/Resumen\s*:?\s*(.+)$/i);
     const pub = chunk.match(/publicaci[óo]n\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i) || chunk.match(/promulgaci[óo]n\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-    out.push({ num, year: m[2], id: m[4], path: m[1].replace(/^https?:\/\/normas\.gba\.gob\.ar/i, ''), resumen: res ? res[1].replace(/\s(Fecha de [a-záéíóú]+|Boletín Oficial|Tipo de publicaci[óo]n|Observaciones)\s*:.*$/i, '').trim() : '', date: pub ? `${pub[3]}-${pub[2]}-${pub[1]}` : null });
+    out.push({ num, year: m[2], id: m[4], path: m[1].replace(/^https?:\/\/normas\.gba\.gob\.ar/i, ''), resumen: res ? res[1].replace(/\s(Fecha de [a-záéíóú]+|Boletín Oficial|Tipo de publicaci[óo]n|Observaciones)\s*:.*$/i, '').replace(/\s+(?:«|‹|›|»|SIBOM\b|RANOP\b|\d\s+\d\s+\d\b|Primero\s+‹|Siguiente\s*›|Anterior\s+\d).*$/i, '').slice(0, 600).trim() : '', date: pub ? `${pub[3]}-${pub[2]}-${pub[1]}` : null });
   }
   return out;
 }
@@ -42,7 +42,7 @@ export async function run({ classify, insert, get, DRY, MAX_DAYS, today, log, re
     if (!l.resumen) sinResumen++;
     const c = classify(l.resumen || '');
     log(`    ${c.v === 'si' ? 'SÍ    ' : c.v === 'revisar' ? 'DUDOSA' : 'no    '} Ley ${l.num} (${l.date || 's/fecha'}): ${(l.resumen || '(sin resumen)').slice(0, 90)}`);
-    if (c.v === 'no') continue;
+    if (c.v === 'no' || (c.v === 'revisar' && c.why.length < 2)) continue;   // en leyes, 1 palabra débil suelta es ruido
     if (c.v === 'revisar') review.push(`Provincia – Ley ${l.num} (${c.why.join(', ')}): ${BASE}${l.path}`);
     const res = sentence(l.resumen);
     rows.push({
