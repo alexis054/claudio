@@ -117,19 +117,35 @@ def page(fname, title, desc, body):
 wa_btn = f'<a class="btn btn-whatsapp" href="{WA}" target="_blank" rel="noopener">{ICON["wa"]}Consultar por WhatsApp<span class="visually-hidden"> (se abre en otra pestaña)</span></a>'
 
 # ---------- INICIO ----------
-# Hitos de la trayectoria. Para agregar uno, sumá una línea. "img" y "alt" son opcionales:
-# poné la foto en assets/hitos/ y escribí algo como  img="assets/hitos/simposio-2015.jpg", alt="Descripción de la foto".
+# Hitos de la trayectoria, en orden cronológico. Para agregar uno, sumá un bloque dict(...).
+# "fotos": archivos de assets/hitos/ (poné 1 o varias; si hay varias se desliza dentro de la tarjeta).
+# "foco" (opcional): qué parte de la foto queda visible si se recorta, por ejemplo "50% 30%".
 HITOS = [
-    dict(year="1994", text="Abrimos la escuela en Zárate para formar conductores seguros."),
-    dict(year="2016", text="Dictamos el curso obligatorio de educación vial, con simulador de conducción y gafas que reproducen los efectos del alcohol."),
-    dict(year="Ampliación", text="Abrimos una sucursal en Campana."),
-    dict(year="Hoy", text="Autos doble comando, campus virtual para alumnos y alquiler de vehículo para el examen."),
+    dict(fecha="1994", titulo="Nuestros primeros pasos", texto="Empezamos a formar conductores responsables en Zárate. Más de tres décadas después, seguimos con la misma vocación.", fotos=["h19", "h16"], foco="50% 40%"),
+    dict(fecha="Septiembre de 2010", titulo="Encuentro de escuelas en San Nicolás", texto="Primeros pasos de la Asociación Bonaerense de Escuelas de Conductores (ABEC) para impulsar una educación vial más profesional.", fotos=["h7"]),
+    dict(fecha="6 de septiembre de 2011", titulo="Primer Encuentro Nacional de Escuelas de Conductores", texto="Organizado por ABEC en Vicente López, junto a la Dirección Provincial de Política y Seguridad Vial, para formar y matricular nuevos instructores.", fotos=["h24", "h21", "h1"]),
+    dict(fecha="Septiembre de 2011", titulo="IV Encuentro de Concentradores Estadísticos de Seguridad Vial", texto="Jornada de la ANSV sobre siniestralidad vial y conductas de riesgo: cinturón, casco y celular al conducir.", fotos=["h15"]),
+    dict(fecha="Noviembre de 2011", titulo="V Encuentro Iberoamericano CICEFOV", texto="En Rosario, bajo el lema «El formador vial, pilar fundamental para salvar vidas».", fotos=["h10", "h2"]),
+    dict(fecha="9 de julio de 2012", titulo="Tercer Encuentro Bonaerense de Escuelas de Conductores", texto="En Mar del Plata, con representantes de distintas localidades, entre ellas Zárate.", fotos=["h25"]),
+    dict(fecha="Septiembre de 2012", titulo="Reunión con la Dirección Provincial de Política y Seguridad Vial", texto="Participamos en el proceso de regulación de las escuelas de conductores y de matriculación de instructores.", fotos=["h3"]),
+    dict(fecha="2012", titulo="Nuestra flota", texto="Los autos de la escuela en 2012.", fotos=["h23"]),
+    dict(fecha="Mayo de 2013", titulo="III Encuentro Iberoamericano y del Caribe sobre Seguridad Vial", texto="Espacio de intercambio entre organismos públicos y referentes del sector para promover la prevención vial.", fotos=["h8"]),
+    dict(fecha="Noviembre de 2013", titulo="Conferencia IRTAD-OISEVI", texto="En Buenos Aires, sobre el uso de datos para mejorar las políticas de seguridad vial. En la foto, Claudio con Felipe Rodríguez Laguens (ANSV).", fotos=["h9"]),
+    dict(fecha="2015", titulo="Expo Zárate", texto="Con stand propio, para dar a conocer nuestros servicios y acercarnos a la comunidad y a otras instituciones de la ciudad.", fotos=["h13", "h12", "h20"]),
+    dict(fecha="Noviembre de 2015", titulo="IX Encuentro Iberoamericano CICEFOV", texto="En Brasilia, el 18 y 19 de noviembre, con el acompañamiento del DENATRAN y la Confederación Nacional del Transporte.", fotos=["h17"]),
+    dict(fecha="Octubre de 2016", titulo="Cursos de Educación Vial", texto="Empezamos a dictar los cursos teóricos obligatorios, con certificación de la Agencia Nacional de Seguridad Vial.", fotos=["h22", "h11", "h18"]),
+    dict(fecha="Noviembre de 2016", titulo="Simuladores en la Expo Conocimiento", texto="Llevamos los simuladores de manejo al Centro de Gestión del Conocimiento de Zárate, en una muestra sobre el futuro de los jóvenes.", fotos=["h14"]),
+    dict(fecha="Mayo de 2017", titulo="Jornada RSE Vial 3", texto="En UCES, Buenos Aires: el rol de las empresas en reducir la siniestralidad vial y promover una movilidad más segura.", fotos=["h6", "h4"]),
+    dict(fecha="Mayo de 2017", titulo="III Congreso Latinoamericano de Seguridad y Formación Vial", texto="Organizado por ALACI en Santiago del Estero, para actualizar conocimientos y formar mejor a los nuevos conductores.", fotos=["h5"]),
 ]
 def hito(h):
-    media = ""
-    if h.get("img"):
-        media = f'<img class="hito-img" src="{h["img"]}" alt="{html.escape(h.get("alt",""))}" loading="lazy" width="640" height="400">'
-    return f'<li class="hito" tabindex="-1">{media}<div class="hito-body"><span class="year">{html.escape(h["year"])}</span><p>{html.escape(h["text"])}</p></div></li>'
+    n = len(h["fotos"]); e = html.escape
+    foco = f' style="object-position:{h["foco"]}"' if h.get("foco") else ""
+    imgs = "".join(f'<img class="hito-img" src="assets/hitos/{f}.webp" alt="{e(h["titulo"])}{f" (foto {i+1} de {n})" if n>1 else ""}" loading="lazy" width="1400" height="1050"{foco}>' for i, f in enumerate(h["fotos"]))
+    nav = f'<span class="hito-count" aria-hidden="true">1/{n}</span>' if n > 1 else ""
+    hint = f'<p class="hito-hint">{n} fotos: deslizá para verlas</p>' if n > 1 else ""
+    media = f'<div class="hito-media" data-n="{n}">{imgs}{nav}</div>'
+    return f'<li class="hito" tabindex="-1">{media}<div class="hito-body"><span class="year">{e(h["fecha"])}</span><h3>{e(h["titulo"])}</h3><p>{e(h["texto"])}</p></div></li>'
 hitos_html = "".join(hito(h) for h in HITOS)
 
 page("index.html", "Escuela de Conductores Claudio | Clases de manejo en Zárate y Campana desde 1994",

@@ -160,9 +160,14 @@
 .car-btn:disabled { opacity: .35; cursor: default; }
 .car-btn:focus-visible, .track:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 .track { list-style: none; margin: 0; padding: var(--space-2) var(--space-1) var(--space-4); display: flex; gap: var(--space-4); overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; }
-.hito { flex: 0 0 min(19rem, 82%); scroll-snap-align: start; background: var(--color-surface); border: 1px solid var(--color-border); border-top: 6px solid var(--color-highlight); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; }
-.hito-img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.hito { flex: 0 0 min(20rem, 84%); scroll-snap-align: start; background: var(--color-surface); border: 1px solid var(--color-border); border-top: 6px solid var(--color-highlight); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; }
+.hito-media { position: relative; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: 4 / 3; background: var(--color-surface-alt, #eee); }
+.hito-media::-webkit-scrollbar { display: none; }
+.hito-img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; display: block; }
+.hito-count { position: absolute; right: var(--space-2); bottom: var(--space-2); background: rgba(0,0,0,.72); color: #fff; font-weight: 800; font-size: var(--text-xs); padding: 2px var(--space-2); border-radius: var(--radius-pill); pointer-events: none; }
+.hito-body h3 { font-family: var(--font-body); font-size: var(--text-base); font-weight: 800; line-height: 1.25; }
+.hito-body p { font-size: var(--text-sm); color: var(--color-text-muted); }
 .hito-body { padding: var(--space-4); display: grid; gap: var(--space-2); align-content: start; }
-.hito .year { font-family: var(--font-display); font-size: var(--text-xl); color: var(--color-accent); }
+.hito .year { font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-accent); }
 @media (prefers-reduced-motion: no-preference) { .track { scroll-behavior: smooth; } }
 

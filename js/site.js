@@ -27,6 +27,11 @@
     var card = track.querySelector('.hito'), step = (card ? card.getBoundingClientRect().width : track.clientWidth) + 16;
     track.scrollBy({ left: dir * step, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
+  // Tarjetas con varias fotos: contador 1/N que acompaña el deslizamiento
+  Array.prototype.forEach.call(track.querySelectorAll('.hito-media[data-n]'), function (m) {
+    var c = m.querySelector('.hito-count'); if (!c) return;
+    m.addEventListener('scroll', function () { c.textContent = (Math.round(m.scrollLeft / m.clientWidth) + 1) + '/' + m.dataset.n; }, { passive: true });
+  });
   prev.addEventListener('click', function () { go(-1); });
   next.addEventListener('click', function () { go(1); });
   track.addEventListener('scroll', function () { window.requestAnimationFrame(update); }, { passive: true });
