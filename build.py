@@ -163,6 +163,7 @@ page("index.html", "Escuela de Conductores Claudio | Clases de manejo en Zárate
     </div>
     <img class="hero-logo" src="assets/logo.png" alt="Logo de la Escuela de Conductores Claudio: un volante con el nombre de la escuela" width="384" height="384">
   </div>
+  <div class="road" aria-hidden="true"><img class="road-truck" src="assets/camioneta.png" alt="" width="452" height="204"></div>
 </section>
 <hr class="road-line">
 
@@ -208,7 +209,6 @@ page("index.html", "Escuela de Conductores Claudio | Clases de manejo en Zárate
       </div>
     </div>
     <div class="carousel" role="region" aria-roledescription="carrusel" aria-label="Hitos de la trayectoria de la escuela">
-      <div class="road" aria-hidden="true"><img class="road-truck" src="assets/camioneta.png" alt="" width="452" height="204"></div>
       <ol class="track" tabindex="0">{hitos_html}</ol>
     </div>
   </div>
