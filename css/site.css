@@ -196,3 +196,63 @@
 .course { border: 0; border-radius: 1.5rem; box-shadow: var(--shadow-1); }
 .course.is-featured { box-shadow: 0 10px 30px rgb(248 208 0 / .45); }
 .hito { border: 0; box-shadow: var(--shadow-1); }
+
+/* ===== Celular: más compacto, menos scroll, mismo contenido ===== */
+@media (max-width: 55.99em) {
+  :root {
+    --text-md: 1rem; --text-lg: 1.0625rem; --text-xl: 1.25rem;
+    --text-2xl: clamp(1.625rem, 1.3rem + 1.6vw, 2rem);
+    --text-hero: clamp(2rem, 1.5rem + 3vw, 2.5rem);
+    --space-5: 1.125rem; --space-6: 1.5rem; --space-7: 2rem; --space-8: 2.75rem;
+    --header-h: 3.75rem;
+  }
+  .brand img { width: 2.5rem; height: 2.5rem; }
+  .section { padding-block: var(--space-8); }
+  .section-head { margin-bottom: var(--space-5); gap: var(--space-2); }
+  .section-head p, .page-title p { font-size: var(--text-md); }
+  .page-title { padding-block: var(--space-6) var(--space-5); }
+
+  /* Inicio: el logo ya está en el encabezado, así que el texto y los botones ocupan la pantalla */
+  .hero { padding-block: var(--space-5) calc(var(--space-6) + 3.25rem); }
+  .hero .container { gap: 0; }
+  .hero-logo { display: none; }
+  .hero h1 { margin-top: var(--space-3); }
+  .hero p.lead { font-size: var(--text-md); margin-top: var(--space-3); }
+  .hero-actions { margin-top: var(--space-4); gap: var(--space-2); }
+  .hero-actions .btn { flex: 1 1 100%; }
+
+  /* Tarjetas con ícono: ícono a la izquierda, texto a la derecha */
+  .card { padding: var(--space-4); gap: var(--space-2); border-radius: 1.25rem; }
+  .card:has(> .icon):not(:has(> ul)) { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: var(--space-3); row-gap: var(--space-1); align-items: start; }
+  .card:has(> .icon):not(:has(> ul)) > .icon { grid-row: 1 / span 2; width: 2.5rem; height: 2.5rem; }
+  .card:has(> .icon):not(:has(> ul)) > h3 { font-size: var(--text-lg); align-self: center; }
+  .card:has(> .icon):not(:has(> ul)) > :not(.icon):not(h3) { grid-column: 2; }
+  .card .icon svg { width: 1.25rem; height: 1.25rem; }
+  .grid { gap: var(--space-3); }
+  .checklist { gap: var(--space-1); }
+
+  /* Cursos */
+  .course { padding: var(--space-4); gap: var(--space-3); border-radius: 1.25rem; }
+  .course-count { font-size: 3rem; }
+
+  /* Reseña: ya no se pega a los bordes */
+  .review { width: calc(100% - 2 * var(--space-4)); margin-inline: auto; padding: var(--space-4); gap: var(--space-3); border: 0; box-shadow: var(--shadow-1); border-radius: 1.25rem; grid-template-columns: 3rem minmax(0, 1fr); }
+  .review .icon-big { width: 3rem; height: 3rem; }
+  .review .btn { grid-column: 1 / -1; }
+
+  /* Trayectoria */
+  .hito { flex-basis: min(17.5rem, 80%); }
+  .hito-media { aspect-ratio: 16 / 11; }
+
+  /* Preguntas */
+  .faq { gap: var(--space-2); }
+  .faq .answer { padding: 0 var(--space-4) var(--space-3); }
+
+  /* Pie: dos columnas */
+  .site-footer { padding-block: var(--space-6) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)); }
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: var(--space-4) var(--space-4); }
+  .footer-grid > :first-child { grid-column: 1 / -1; }
+  .footer-brand img { width: 3.25rem; }
+  .footer-grid li a { min-height: 2.5rem; }
+  .footer-legal { margin-top: var(--space-4); }
+}
