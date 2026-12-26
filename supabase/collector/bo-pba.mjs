@@ -23,6 +23,10 @@ export function parseEditions(html) {
 }
 
 const soloSi = (c) => (c.v === 'revisar' ? { v: 'no', why: [] } : c); // en boletines grandes, una o dos palabras débiles son puro ruido
+import { readFileSync } from 'node:fs';
+const PALX = JSON.parse(readFileSync(new URL('./palabras.json', import.meta.url), 'utf8'));
+const EXCL = new RegExp((PALX.excluir_provincia || ['(?!x)x']).join('|'), 'i'); // actos de personal, pensiones, sanciones a empresas, compras: no son novedades de tránsito
+const HEAD_CHARS = 1800; // solo se clasifica el encabezado de cada norma, no todo su texto
 export async function run(ctx) {
   const { classify, insert, get, pdfPages, splitNorms, brief, subject, kindName, DRY, today, log, review, DAYS } = ctx;
   let problems = 0, read = 0, edRead = 0;
@@ -43,15 +47,21 @@ export async function run(ctx) {
     try {
       await new Promise((r) => setTimeout(r, 1500));
       const pages = pdfPages(await get(`${BASE}/secciones/${e.id}/descargar`, true));
-      const norms = splitNorms(pages).map((n) => { const t = n.text.split(FIN)[0].slice(0, MAX_CHARS); return { ...n, text: t, c: soloSi(classify(t)) }; });
+      const norms = splitNorms(pages).map((n) => { const t = n.text.split(FIN)[0].slice(0, MAX_CHARS); const cab = t.slice(0, HEAD_CHARS); return { ...n, text: t, c: EXCL.test(cab.slice(0, 900)) ? { v: 'no', why: [] } : soloSi(classify(cab)) }; });
       const hits = norms.filter((n) => n.c.v !== 'no'); edRead++; read += norms.length;
       for (const n of norms.filter((x) => x.c.v === 'revisar')) review.push(`Provincia – ${kindName(n.kind)} ${n.num} (${n.c.why.join(', ')}): ${BASE}/secciones/${e.id}/ver#page=${n.page}`);
       log(`  - edición ${e.num} (${e.date || 's/fecha'}): ${pages.length} págs, ${norms.length} normas, ${hits.filter((n) => n.c.v === 'si').length} de tránsito, ${hits.filter((n) => n.c.v === 'revisar').length} dudosas`);
-      const rows = hits.map((n) => { const kind = kindName(n.kind), sub = subject(n.text); return {
+      let rows = hits.map((n) => { const kind = kindName(n.kind), sub = subject(n.text); return {
         title: `${kind} ${n.num}${sub ? ' – ' + sub : ''} (Provincia)`.slice(0, 200), summary: brief(n.text) || 'Revisar el texto de la norma.',
         area: 'provincial', kind, source_name: 'Boletín Oficial PBA', source_url: `${BASE}/secciones/${e.id}/ver#page=${n.page}`,
         published_at: e.date || today, published: false, auto: true, review: n.c.v === 'revisar', source_ref: `pba:bo:${e.num}:${kind}-${n.num}` }; });
       for (const [i, r] of rows.entries()) log(`      · ${r.title}  [${hits[i].c.why.join(', ')}]`);
+      if (rows.length > 2) { // muchas coincidencias en un mismo PDF: un solo borrador con la lista y las páginas
+        const lista = hits.map((n) => `• ${kindName(n.kind)} ${n.num} (pág. ${n.page}): ${subject(n.text) || brief(n.text).slice(0, 110)}`).join('\n');
+        rows = [{ title: `Boletín Oficial PBA ${e.num}: ${hits.length} normas para revisar (Provincia)`, summary: lista.slice(0, 1800), area: 'provincial', kind: 'Boletín', source_name: 'Boletín Oficial PBA', source_url: `${BASE}/secciones/${e.id}/ver`,
+          published_at: e.date || today, published: false, auto: true, review: hits.every((n) => n.c.v === 'revisar'), source_ref: `pba:bo:${e.num}:grupo` }];
+        log(`      → agrupadas en un solo borrador (${hits.length} normas)`);
+      }
       if (!DRY && rows.length) log(`      → ${await insert(rows)} nuevos borradores (el resto ya estaba cargado)`);
     } catch (err) { console.error(`  ✗ edición ${e.num}: ${err.message}`); problems++; }
   }
