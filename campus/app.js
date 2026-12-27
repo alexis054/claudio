@@ -78,20 +78,24 @@
   /* ---------- menú dinámico (máx. pocas entradas de primer nivel: ley de Hick) ---------- */
   var CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>';
   var openGroups = {};
-  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Banco de preguntas', skel: 'list', d: 'Todas las preguntas del examen teórico, con la respuesta correcta.' }, simulacro: { t: 'Simulacro de examen', skel: 'list', d: 'Rendí un examen con el mismo formato que el de tu municipio.' }, investigacion: { t: '¿Es verdad?', skel: 'list', d: 'Lo que decimos en clase, con estudios que lo respaldan.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
+  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Banco de preguntas', skel: 'list', d: 'Todas las preguntas del examen teórico, con la respuesta correcta.' }, simulacro: { t: 'Simulacro de examen', skel: 'list', d: 'Rendí un examen con el mismo formato que el de tu municipio.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
 
   function buildTree(list) {
     tree = []; subById = {}; list = list.map(function (x) { return Object.assign({}, x); });
     list.filter(function (x) { return !x.parent_id; }).forEach(function (t) {
       var subs = list.filter(function (x) { return x.parent_id === t.id; });
+      if (/^material de estudio$/i.test((t.title || '').trim())) {
+        subs = subs.filter(function (x) { return !/^investigaci[oó]n$/i.test((x.title || '').trim()); });
+        subs.push({ id: 'verdad', title: '¿Es verdad?', layout: 'verdad', parent_id: t.id, virtual: true });
+      }
       if (!subs.length) return;
       t.subs = subs; tree.push(t); subs.forEach(function (s) { s.parent = t; subById['s-' + s.id] = s; });
     });
   }
-  function routeId() { var h = location.hash.replace('#', ''); return FIXED[h] || subById[h] ? h : 'inicio'; }
+  function routeId() { var h = location.hash.replace('#', ''); if (h === 'investigacion') h = 's-verdad'; return FIXED[h] || subById[h] ? h : 'inicio'; }
   function routeInfo(id) {
     if (FIXED[id]) return FIXED[id];
-    var s = subById[id]; return { t: s.title, d: s.parent.title, skel: s.layout === 'videos' ? 'video' : 'list' };
+    var s = subById[id]; return { t: s.title, skel: s.layout === 'videos' ? 'video' : 'list', d: s.virtual ? 'Lo que decimos en clase, con estudios que lo respaldan.' : s.parent.title };
   }
   function link(id, label, cur) { return '<li><a class="nav-link" href="#' + id + '"' + (cur === id ? ' aria-current="page"' : '') + '>' + esc(label) + '</a></li>'; }
   function navHtml(cur) {
@@ -102,7 +106,7 @@
       h += '<li><button class="nav-group-btn" type="button" aria-expanded="' + !!open + '" aria-controls="grp' + i + '" data-grp="' + i + '" data-sec="' + esc(t.id) + '">' + esc(t.title) + CHEV + '</button>' +
         '<ul class="nav-sub" id="grp' + i + '"' + (open ? '' : ' hidden') + '>' + t.subs.map(function (s) { return link('s-' + s.id, s.title, cur); }).join('') + '</ul></li>';
     });
-    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Banco de preguntas', cur) + link('simulacro', 'Simulacro de examen', cur) + link('investigacion', '¿Es verdad?', cur) + link('proxima-clase', 'Próxima clase', cur);
+    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Banco de preguntas', cur) + link('simulacro', 'Simulacro de examen', cur) + link('proxima-clase', 'Próxima clase', cur);
   }
 
   /* ---------- shell ---------- */
@@ -490,7 +494,7 @@
 
   function inicioView() {
     var tiles = tree.map(function (t) { return ['s-' + t.subs[0].id, t.title, t.subs.slice(0, 3).map(function (s) { return s.title; }).join(', ')]; });
-    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Banco de preguntas', 'Todas las preguntas del examen con su respuesta.'], ['simulacro', 'Simulacro de examen', 'Rendí con el tiempo y el puntaje reales.'], ['investigacion', '¿Es verdad?', 'Lo que decimos en clase, respaldado por estudios.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
+    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Banco de preguntas', 'Todas las preguntas del examen con su respuesta.'], ['simulacro', 'Simulacro de examen', 'Rendí con el tiempo y el puntaje reales.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
     return '<div class="view-head"><h1 id="view-title" tabindex="-1">Hola, ' + esc((session.full_name || session.username).split(' ')[0]) + '</h1><p>Tu material de estudio, siempre disponible.</p></div>' +
       '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#' + t[0] + '"><h2>' + esc(t[1]) + '</h2><p>' + esc(t[2]) + '</p></a>'; }).join('') + '</div>';
   }
@@ -555,11 +559,11 @@
   function content(id) {
     if (id === 'inicio') return Promise.resolve(inicioView());
     if (id === 'proxima-clase') return Promise.resolve(head(id) + proximaView());
-    if (id === 'investigacion') return Promise.resolve(head(id) + researchView());
     if (id === 'novedades') return Promise.all([API.listNews(), API.listFavorites().catch(function () { return []; })]).then(function (r) { return head(id) + newsView(r[0], r[1]); });
     if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + bankView(session && session.role !== 'admin' ? simBank(q, SIM[session.municipality] ? session.municipality : 'zarate') : q); });
     if (id === 'simulacro') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + simView(q); });
     var sub = subById[id];
+    if (sub.virtual) return Promise.resolve(head(id) + researchView());
     return API.listContent(sub.id).then(function (items) {
       return head(id) + (sub.layout === 'checklist' ? checklistView(items) : sub.layout === 'videos' ? videoGrid(items) : fileList(items));
     });
