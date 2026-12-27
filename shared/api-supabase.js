@@ -108,7 +108,7 @@
     },
 
     listStudents: function () { return sb.from('profiles').select('*').eq('role', 'student').order('full_name').then(ok); },
-    createStudent: function (s) { return fn({ action: 'create', username: s.username, password: s.password, full_name: s.full_name, course: s.course, phone: s.phone || '' }); },
+    createStudent: function (s) { return fn({ action: 'create', username: s.username, password: s.password, full_name: s.full_name, course: s.course, phone: s.phone || '', municipality: s.municipality || 'zarate' }); },
     updateStudent: function (id, patch) { return sb.from('profiles').update(patch).eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
     resetPassword: function (id, pw) { return fn({ action: 'reset_password', id: id, password: pw }); },
     setActive: function (id, on) { return fn({ action: 'set_active', id: id, active: on }); },

@@ -306,3 +306,5 @@ dialog::backdrop { background: rgb(16 16 16 / .55); -webkit-backdrop-filter: blu
 @media (max-width: 40em) { .sim-card { padding: var(--space-4); } .sim-clock { font-size: 1.25rem; } }
 @media (prefers-reduced-motion: reduce) { .sim-progress span { transition: none; } }
 .sim-next .btn, #sim-next { scroll-margin-bottom: 6rem; }
+.sim-mine{margin:0 0 1rem;color:var(--color-text-muted,inherit)}
+.sim-mine{margin:0 0 1rem}

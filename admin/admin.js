@@ -153,7 +153,7 @@
           return l.map(function (x) {
             var av = s.avg(s.byUser[x.id]), k = daysAgo(x.last_seen);
             var nm = esc(x.full_name || x.username);
-            return '<tr data-id="' + esc(x.id) + '"><td class="name"><strong>' + esc(x.full_name || '(sin nombre)') + '</strong><small>' + esc(x.username) + '</small></td>' +
+            return '<tr data-id="' + esc(x.id) + '"><td class="name"><strong>' + esc(x.full_name || '(sin nombre)') + '</strong><small>' + esc(x.username) + ' · ' + (x.municipality === 'campana' ? 'Campana' : 'Zárate') + '</small></td>' +
               '<td data-label="Curso">' + (x.course ? x.course + ' clases' : '–') + '</td>' +
               '<td data-label="Acceso"><button type="button" class="switch' + (x.active ? ' is-on' : '') + '" role="switch" aria-checked="' + (x.active ? 'true' : 'false') + '" data-a="toggle" aria-label="Acceso al campus de ' + nm + '"><span class="knob" aria-hidden="true"></span><span class="switch-text">' + (x.active ? 'Activo' : 'Desactivado') + '</span></button></td>' +
               '<td data-label="Último ingreso">' + rel(x.last_seen) + (x.active && (k === null || k > 14) ? ' <span class="badge warn">Inactivo</span>' : '') + '</td>' +
@@ -327,6 +327,7 @@
     s = s || {};
     return field('f-name', 'Nombre y apellido', '<input id="f-name" name="full_name" required value="' + esc(s.full_name) + '" autocomplete="off">') +
       field('f-course', 'Curso', '<select id="f-course" name="course"><option value="10"' + (s.course === '10' ? ' selected' : '') + '>10 clases (sin experiencia)</option><option value="6"' + (s.course === '6' ? ' selected' : '') + '>6 clases (con experiencia)</option></select>') +
+      field('f-muni', 'Municipio', '<select id="f-muni" name="municipality"><option value="zarate"' + (s.municipality !== 'campana' ? ' selected' : '') + '>Zárate</option><option value="campana"' + (s.municipality === 'campana' ? ' selected' : '') + '>Campana</option></select>', 'Define con qué examen y preguntas practica en el simulacro.') +
       field('f-phone', 'Teléfono (opcional)', '<input id="f-phone" name="phone" type="tel" value="' + esc(s.phone) + '" autocomplete="off">');
   }
   function newStudent() {
@@ -339,7 +340,7 @@
         if (!f.full_name.value.trim()) throw new Error('Completá el nombre.');
         if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw new Error('Usuario inválido: 3 a 30 letras minúsculas, números, punto o guion.');
         if (f.password.value.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
-        return API.createStudent({ username: u, full_name: f.full_name.value.trim(), course: f.course.value, phone: f.phone.value.trim(), password: f.password.value }).then(function () {
+        return API.createStudent({ username: u, full_name: f.full_name.value.trim(), course: f.course.value, municipality: f.municipality.value, phone: f.phone.value.trim(), password: f.password.value }).then(function () {
           refresh(); showCred(u, f.password.value, 'Alumno creado');
         });
       }, function (f) {
@@ -350,7 +351,7 @@
   function editStudent(s) {
     formDlg('Editar alumno', studentFields(s), 'Guardar', function (f) {
       if (!f.full_name.value.trim()) throw new Error('Completá el nombre.');
-      return API.updateStudent(s.id, { full_name: f.full_name.value.trim(), course: f.course.value, phone: f.phone.value.trim() }).then(function () { toast('Cambios guardados'); refresh(); });
+      return API.updateStudent(s.id, { full_name: f.full_name.value.trim(), course: f.course.value, municipality: f.municipality.value, phone: f.phone.value.trim() }).then(function () { toast('Cambios guardados'); refresh(); });
     });
   }
   function resetPw(s) {

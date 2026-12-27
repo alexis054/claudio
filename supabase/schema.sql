@@ -3,6 +3,7 @@
 
 -- ============ TABLAS ============
 create table public.profiles (
+  municipality text not null default 'zarate' check (municipality in ('zarate','campana')),
   id uuid primary key references auth.users(id) on delete cascade,
   username text not null unique,
   full_name text not null default '',
@@ -63,13 +64,14 @@ $$;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, username, full_name, course, phone)
+  insert into public.profiles (id, username, full_name, course, phone, municipality)
   values (
     new.id,
     lower(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1))),
     coalesce(new.raw_user_meta_data->>'full_name', ''),
     nullif(new.raw_user_meta_data->>'course', ''),
-    coalesce(new.raw_user_meta_data->>'phone', '')
+    coalesce(new.raw_user_meta_data->>'phone', ''),
+    case when new.raw_user_meta_data->>'municipality' = 'campana' then 'campana' else 'zarate' end
   );
   return new;
 end $$;

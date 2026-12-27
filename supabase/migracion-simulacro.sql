@@ -18,3 +18,27 @@ do $$ begin
   end if;
 end $$;
 create index if not exists quiz_attempts_user_mode_idx on public.quiz_attempts (user_id, mode, created_at desc);
+
+-- Municipio de cada alumno (define con qué examen y banco de preguntas practica).
+alter table public.profiles add column if not exists municipality text not null default 'zarate';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_municipality_check') then
+    alter table public.profiles add constraint profiles_municipality_check check (municipality in ('zarate', 'campana'));
+  end if;
+end $$;
+
+-- Al crear un alumno desde el panel, se guarda el municipio.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, username, full_name, course, phone, municipality)
+  values (
+    new.id,
+    lower(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1))),
+    coalesce(new.raw_user_meta_data->>'full_name', ''),
+    nullif(new.raw_user_meta_data->>'course', ''),
+    coalesce(new.raw_user_meta_data->>'phone', ''),
+    case when new.raw_user_meta_data->>'municipality' = 'campana' then 'campana' else 'zarate' end
+  );
+  return new;
+end $$;

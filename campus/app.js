@@ -366,7 +366,8 @@
   function simStart() {
     stopSim();
     var box = simBox(); if (!box) return;
-    box.innerHTML = '<div class="sim-cards">' + Object.keys(SIM).map(function (k) {
+    var mine = session && session.role !== 'admin' ? (SIM[session.municipality] ? session.municipality : 'zarate') : null;
+    box.innerHTML = (mine ? '<p class="sim-mine">Tu examen es el de <strong>' + esc(SIM[mine].name) + '</strong>.</p>' : '') + '<div class="sim-cards">' + Object.keys(SIM).filter(function (k) { return !mine || k === mine; }).map(function (k) {
       var c = SIM[k], avail = simBank(simAll, k).length, total = Math.min(c.n, avail), need = simNeeded(total, c);
       return '<section class="sim-card" aria-labelledby="sc-' + k + '"><h2 id="sc-' + k + '">Examen de ' + esc(c.name) + '</h2><ul class="sim-facts"><li><strong>' + c.n + '</strong> preguntas</li><li><strong>' + (c.minutes >= 60 && c.minutes % 60 === 0 ? c.minutes / 60 + (c.minutes === 60 ? ' hora' : ' horas') : c.minutes + ' minutos') + '</strong> para responder</li><li>Se aprueba con <strong>' + c.pass + '%</strong>' + (total ? ' (' + need + ' de ' + total + ')' : '') + '</li></ul>' +
         (avail ? (avail < c.n ? '<p class="sim-note">Por ahora hay ' + avail + ' preguntas cargadas para este examen.</p>' : '') + '<button class="btn btn-primary" type="button" data-sim="' + k + '">Empezar simulacro</button>' : '<p class="sim-note">Todavía no hay preguntas cargadas para este examen.</p>') + '</section>';
@@ -533,7 +534,7 @@
     if (id === 'inicio') return Promise.resolve(inicioView());
     if (id === 'proxima-clase') return Promise.resolve(head(id) + proximaView());
     if (id === 'novedades') return Promise.all([API.listNews(), API.listFavorites().catch(function () { return []; })]).then(function (r) { return head(id) + newsView(r[0], r[1]); });
-    if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + quizView(q); });
+    if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + quizView(session && session.role !== 'admin' ? simBank(q, SIM[session.municipality] ? session.municipality : 'zarate') : q); });
     if (id === 'simulacro') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + simView(q); });
     var sub = subById[id];
     return API.listContent(sub.id).then(function (items) {

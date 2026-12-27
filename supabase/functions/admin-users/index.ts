@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
         email: `${username}@${domain}`,
         password: b.password,
         email_confirm: true,
-        user_metadata: { username, full_name: b.full_name ?? "", course: b.course ?? "", phone: b.phone ?? "" },
+        user_metadata: { username, full_name: b.full_name ?? "", course: b.course ?? "", phone: b.phone ?? "", municipality: b.municipality === "campana" ? "campana" : "zarate" },
       });
       if (error) return json({ error: error.message.includes("already") ? "Ese usuario ya existe." : error.message }, 400);
       return json({ ok: true });

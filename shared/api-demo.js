@@ -30,7 +30,7 @@
     var attempts = [], views = [];
     people.forEach(function (p, i) {
       var id = 'u' + (i + 1);
-      profiles.push({ id: id, username: p[0], full_name: p[1], role: 'student', course: p[2], phone: '', active: i !== 5, created_at: ago(60 - i * 3), last_seen: ago(p[3]), _pw: 'claudio2026' });
+      profiles.push({ id: id, username: p[0], full_name: p[1], role: 'student', course: p[2], phone: '', municipality: i % 3 === 2 ? 'campana' : 'zarate', active: i !== 5, created_at: ago(60 - i * 3), last_seen: ago(p[3]), _pw: 'claudio2026' });
       for (var k = 0; k < (i % 4) + 1; k++) attempts.push({ id: uid(), user_id: id, score: Math.max(1, 6 - ((i + k) % 4)), total: 6, created_at: ago(p[3] + k * 2) });
       for (var v = 0; v < (i % 5) + 1; v++) views.push({ user_id: id, item_id: 'c' + (((i + v * 2) % 12) + 1), viewed_at: ago(p[3] + v) });
     });
@@ -113,10 +113,10 @@
     createStudent: function (s) {
       needAdmin(); var u = s.username.trim().toLowerCase();
       if (db().profiles.some(function (p) { return p.username === u; })) return fail('Ese usuario ya existe.');
-      db().profiles.push({ id: uid(), username: u, full_name: s.full_name, role: 'student', course: s.course, phone: s.phone || '', active: true, created_at: new Date().toISOString(), last_seen: null, _pw: s.password });
+      db().profiles.push({ id: uid(), username: u, full_name: s.full_name, role: 'student', course: s.course, phone: s.phone || '', municipality: s.municipality || 'zarate', active: true, created_at: new Date().toISOString(), last_seen: null, _pw: s.password });
       save(); return wait(true);
     },
-    updateStudent: function (id, patch) { needAdmin(); var p = db().profiles.filter(function (x) { return x.id === id; })[0]; ['full_name', 'course', 'phone'].forEach(function (k) { if (k in patch) p[k] = patch[k]; }); save(); return wait(true); },
+    updateStudent: function (id, patch) { needAdmin(); var p = db().profiles.filter(function (x) { return x.id === id; })[0]; ['full_name', 'course', 'phone', 'municipality'].forEach(function (k) { if (k in patch) p[k] = patch[k]; }); save(); return wait(true); },
     resetPassword: function (id, pw) { needAdmin(); db().profiles.filter(function (x) { return x.id === id; })[0]._pw = pw; save(); return wait(true); },
     setActive: function (id, on) { needAdmin(); db().profiles.filter(function (x) { return x.id === id; })[0].active = on; save(); return wait(true); },
     deleteStudent: function (id) { needAdmin(); var d = db(); d.profiles = d.profiles.filter(function (x) { return x.id !== id; }); d.attempts = d.attempts.filter(function (x) { return x.user_id !== id; }); d.views = d.views.filter(function (x) { return x.user_id !== id; }); save(); return wait(true); },
