@@ -548,14 +548,12 @@
     var T = window.INVESTIGACION || [];
     if (!T.length) return '<p class="empty">Todavía no hay estudios cargados.</p>';
     return T.map(function (t) {
-      return '<section class="res-topic" aria-labelledby="rt-' + esc(t.id) + '"><h2 id="rt-' + esc(t.id) + '">' + esc(t.titulo) + '</h2><p class="res-q">' + esc(t.pregunta) + '</p>' +
-        '<p class="res-concl"><strong>En resumen:</strong> ' + esc(t.conclusion) + '</p><div class="res-list">' + t.articulos.map(function (a, i) {
+      return '<section class="res-topic" aria-labelledby="rt-' + esc(t.id) + '"><h2 id="rt-' + esc(t.id) + '">' + esc(t.titulo) + '</h2>' +
+        '<p class="res-claim">' + esc(t.afirmacion) + '</p><p class="res-concl">' + esc(t.veredicto) + '</p><div class="res-list">' + t.articulos.map(function (a, i) {
           var k = t.id + '-' + i;
-          return '<article class="res-art"><h3>' + esc(a.titulo) + '</h3><p class="res-by">' + esc(a.autores) + '</p>' +
-            a.resumen.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
-            (a.limite ? '<p class="res-lim"><strong>Tené en cuenta:</strong> ' + esc(a.limite) + '</p>' : '') +
+          return '<article class="res-art"><p class="res-by">' + esc(a.autores) + '</p><p>' + esc(a.resultado) + '</p>' +
             '<button class="btn btn-ghost res-more" type="button" aria-expanded="false" aria-controls="ref-' + k + '">Obtener más información</button>' +
-            '<div class="res-ref" id="ref-' + k + '" hidden><p class="res-ref-h">Referencia (APA 7)</p><p class="res-apa">' + apaHtml(a.apa) + '</p>' +
+            '<div class="res-ref" id="ref-' + k + '" hidden><p class="res-apa">' + apaHtml(a.apa) + '</p>' +
             '<div class="res-ref-act"><a class="btn btn-primary" href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir el artículo<span class="visually-hidden"> (se abre en una pestaña nueva)</span></a><button class="btn btn-ghost" type="button" data-copy-apa="' + esc(a.apa.replace(/\*/g, '')) + '">Copiar referencia</button></div></div></article>';
         }).join('') + '</div></section>';
     }).join('');
