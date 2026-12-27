@@ -334,3 +334,76 @@ dialog::backdrop { background: rgb(16 16 16 / .55); -webkit-backdrop-filter: blu
 .inv-open{display:inline-block;margin-top:var(--space-2);font-weight:800;color:var(--red-600)}
 @media (prefers-reduced-motion:reduce){.inv-row,.inv-chev,.inv-panel{transition:none}}
 .inv-list + .news-disclaimer{margin-top:var(--space-4)}
+
+/* ===== Refresco visual del campus (más aire, tipografía más grande, bordes suaves) ===== */
+:root { --sidebar-w: 18rem; --topbar-h: 4rem; --shadow-soft: 0 1px 2px rgb(16 16 16 / .05), 0 6px 20px rgb(16 16 16 / .06); --shadow-lift: 0 2px 4px rgb(16 16 16 / .06), 0 14px 32px rgb(16 16 16 / .12); }
+body { background: #F7F6F3; font-size: 1.0625rem; -webkit-font-smoothing: antialiased; }
+
+/* Barra superior y lateral */
+.topbar { background: rgb(255 255 255 / .82); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid rgb(16 16 16 / .06); }
+.topbar .who { font-size: 1rem; }
+.sidebar { background: #fff; color: var(--ink-900); border-right: 1px solid rgb(16 16 16 / .07); }
+.sidebar.is-open { box-shadow: var(--shadow-lift); }
+.sidebar-brand { padding: var(--space-5) var(--space-5) var(--space-4); border-bottom: 0; color: var(--ink-900); font-size: 1.35rem; gap: var(--space-3); }
+.sidebar-brand img { width: 3.25rem; height: 3.25rem; }
+.sidebar nav { padding: var(--space-2) var(--space-4) var(--space-5); }
+.sidebar ul { gap: 4px; }
+.nav-link, .nav-group-btn { min-height: 3rem; padding: 0 var(--space-4); border-radius: 14px; font-size: 1.0625rem; font-weight: 600; color: var(--ink-700); transition: background var(--dur-1), color var(--dur-1); }
+.nav-link:hover, .nav-group-btn:hover { background: #F3F2EE; color: var(--ink-900); }
+.nav-link[aria-current="page"] { background: var(--yellow-100); color: var(--ink-900); font-weight: 800; position: relative; }
+.nav-link[aria-current="page"]::before { content: ""; position: absolute; left: 6px; top: 50%; width: 4px; height: 1.5rem; margin-top: -.75rem; border-radius: 4px; background: var(--red-600); }
+.nav-sub { border-left: 2px solid #ECEAE4; }
+.sidebar :focus-visible { outline-color: var(--color-focus); }
+
+/* Contenido */
+main.campus-main { padding-top: var(--space-7); }
+.view-head { margin-bottom: var(--space-6); }
+.view-head h1 { font-size: clamp(1.9rem, 1.4rem + 1.8vw, 2.75rem); letter-spacing: -.01em; }
+.view-head p { font-size: 1.125rem; }
+
+/* Tarjetas de inicio */
+.tiles { gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.tile { position: relative; border: 0; border-radius: 22px; box-shadow: var(--shadow-soft); padding: var(--space-5) var(--space-5) var(--space-6); gap: var(--space-2); align-content: start; transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease); }
+.tile::before { content: ""; width: 2.75rem; height: .5rem; border-radius: 99px; background: var(--yellow-400); margin-bottom: var(--space-3); }
+.tile::after { content: "→"; position: absolute; right: var(--space-5); bottom: var(--space-4); font-size: 1.4rem; font-weight: 800; color: var(--red-600); transition: transform var(--dur-2) var(--ease); }
+.tile:hover { background: var(--color-surface); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.tile:hover::after { transform: translateX(4px); }
+.tile h2 { font-size: 1.45rem; }
+.tile p { font-size: 1rem; color: var(--color-text-muted); padding-right: var(--space-6); }
+
+/* Listas y tarjetas */
+.res, .video, .panel, .quiz-q { border: 0; box-shadow: var(--shadow-soft); border-radius: 20px; }
+.res { padding: var(--space-4) var(--space-5); }
+.res h2, .vtitle { font-size: 1.125rem; }
+.res p, .vdesc { font-size: 1rem; }
+.panel { padding: var(--space-6); }
+.video { transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease); }
+.video:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.badge { font-size: .8125rem; padding: 3px var(--space-3); }
+
+/* Cuestionarios */
+.quiz-q { padding: var(--space-6); font-size: 1.0625rem; }
+.quiz-q legend { font-size: 1.1875rem; line-height: 1.35; }
+.opt { min-height: 3.25rem; border: 2px solid #ECEAE4; border-radius: 14px; font-size: 1.0625rem; transition: border-color var(--dur-1), background var(--dur-1); }
+.opt:hover { border-color: #CFCCC4; background: #FBFAF8; }
+.opt:has(input:checked) { border-color: var(--red-600); background: var(--yellow-100); }
+.chip { border: 0; background: #fff; box-shadow: var(--shadow-soft); font-size: 1rem; }
+.chip[aria-pressed="true"], .chip[aria-current="page"] { background: var(--ink-900); color: #fff; }
+
+/* Botones del campus */
+.btn { border-radius: 14px; font-size: 1.0625rem; }
+
+/* Celular */
+@media (max-width: 61.99em) {
+  main.campus-main { padding-top: var(--space-5); }
+  .tiles { gap: var(--space-3); grid-template-columns: 1fr 1fr; }
+  .tile { padding: var(--space-4) var(--space-4) var(--space-5); border-radius: 18px; }
+  .tile h2 { font-size: 1.2rem; }
+  .tile p { font-size: .9375rem; padding-right: 0; }
+  .tile::after { right: var(--space-4); bottom: var(--space-3); font-size: 1.2rem; }
+  .quiz-q { padding: var(--space-4); }
+  .tabbar { background: rgb(255 255 255 / .9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 0; }
+  .tabbar a { font-size: .8125rem; }
+}
+@media (max-width: 30em) { .tiles { grid-template-columns: 1fr; } .tile p { padding-right: var(--space-6); } }
+@media (prefers-reduced-motion: reduce) { .tile, .video, .nav-link { transition: none; } .tile:hover, .video:hover { transform: none; } }
