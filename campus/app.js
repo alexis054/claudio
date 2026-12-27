@@ -548,26 +548,29 @@
     var T = window.INVESTIGACION || [];
     if (!T.length) return '<p class="empty">Todavía no hay estudios cargados.</p>';
     return '<div class="inv-list">' + T.map(function (t) {
-      return '<section class="inv-row"><button class="inv-main" type="button" aria-expanded="false" aria-controls="inv-' + esc(t.id) + '"><span class="inv-title">' + esc(t.afirmacion) + '</span><span class="inv-chev" aria-hidden="true">▾</span></button>' +
-        '<div class="inv-body" id="inv-' + esc(t.id) + '" hidden><p>' + esc(t.resumen) + '</p>' +
-        '<button class="btn btn-ghost inv-more" type="button" aria-expanded="false" aria-controls="invref-' + esc(t.id) + '">Ver más</button>' +
+      return '<section class="inv-row"><button class="inv-main" type="button" aria-expanded="false" aria-controls="inv-' + esc(t.id) + '"><span class="inv-q" aria-hidden="true">“</span><span class="inv-text"><span class="inv-eyebrow">Se suele decir</span><span class="inv-title">' + esc(t.afirmacion) + '</span></span><span class="inv-chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></span></button>' +
+        '<div class="inv-panel" id="inv-' + esc(t.id) + '"><div class="inv-inner"><div class="inv-body"><span class="inv-chip">Lo que dicen los estudios</span><p>' + esc(t.resumen) + '</p>' +
+        '<button class="inv-more" type="button" aria-expanded="false" aria-controls="invref-' + esc(t.id) + '">Ver fuentes (' + t.articulos.length + ')</button>' +
         '<ul class="inv-refs" id="invref-' + esc(t.id) + '" hidden>' + t.articulos.map(function (a) {
-          return '<li><span class="inv-apa">' + apaHtml(a.apa) + '</span><a class="inv-open" href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir<span class="visually-hidden"> artículo (pestaña nueva)</span></a></li>';
-        }).join('') + '</ul></div></section>';
+          return '<li><span class="inv-apa">' + apaHtml(a.apa) + '</span><a class="inv-open" href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir artículo<span class="visually-hidden"> (pestaña nueva)</span> ↗</a></li>';
+        }).join('') + '</ul></div></div></div></section>';
     }).join('') + '</div><p class="news-disclaimer">Son estudios publicados que respaldan lo que explicamos en las clases. Si te interesa, buscalos con el enlace.</p>';
   }
   function bindResearch() {
-    function tog(sel, label, labelOpen) {
-      document.querySelectorAll(sel).forEach(function (b) {
-        b.addEventListener('click', function () {
-          var p = document.getElementById(b.getAttribute('aria-controls')), open = b.getAttribute('aria-expanded') === 'true';
-          b.setAttribute('aria-expanded', String(!open)); p.hidden = open;
-          if (label) b.textContent = open ? label : labelOpen;
-          else b.closest('.inv-row').classList.toggle('is-open', !open);
-        });
+    document.querySelectorAll('.inv-main').forEach(function (b) {
+      var p = document.getElementById(b.getAttribute('aria-controls'));
+      p.inert = true;
+      b.addEventListener('click', function () {
+        var open = b.getAttribute('aria-expanded') === 'true';
+        b.setAttribute('aria-expanded', String(!open)); p.inert = open; b.closest('.inv-row').classList.toggle('is-open', !open);
       });
-    }
-    tog('.inv-main'); tog('.inv-more', 'Ver más', 'Ocultar');
+    });
+    document.querySelectorAll('.inv-more').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = document.getElementById(b.getAttribute('aria-controls')), open = b.getAttribute('aria-expanded') === 'true', n = p.children.length;
+        b.setAttribute('aria-expanded', String(!open)); p.hidden = open; b.textContent = open ? 'Ver fuentes (' + n + ')' : 'Ocultar fuentes';
+      });
+    });
   }
 
   var token = 0;
