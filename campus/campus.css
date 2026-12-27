@@ -308,3 +308,19 @@ dialog::backdrop { background: rgb(16 16 16 / .55); -webkit-backdrop-filter: blu
 .sim-next .btn, #sim-next { scroll-margin-bottom: 6rem; }
 .sim-mine{margin:0 0 1rem;color:var(--color-text-muted,inherit)}
 .sim-mine{margin:0 0 1rem}
+
+/* Investigación */
+.res-topic{max-width:46rem}
+.res-topic h2{margin:0 0 .25rem}
+.res-q{font-weight:600;margin:0 0 .75rem}
+.res-concl{background:var(--yellow-100);border-radius:var(--radius-md,.75rem);padding:.9rem 1rem;margin:0 0 1.25rem}
+.res-list{display:grid;gap:1rem}
+.res-art{background:var(--color-surface,#fff);border-radius:1rem;box-shadow:var(--shadow-1);padding:1.1rem 1.15rem}
+.res-art h3{margin:0 0 .2rem;font-size:1.1rem}
+.res-by{margin:0 0 .75rem;font-size:.9rem;opacity:.75}
+.res-art p{margin:0 0 .6rem}
+.res-lim{font-size:.92rem;opacity:.85}
+.res-ref{margin-top:.9rem;padding-top:.9rem;border-top:1px solid rgba(0,0,0,.1)}
+.res-ref-h{font-weight:700;margin:0 0 .35rem!important}
+.res-apa{padding-left:2rem;text-indent:-2rem;overflow-wrap:anywhere}
+.res-ref-act{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}

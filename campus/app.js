@@ -78,7 +78,7 @@
   /* ---------- menú dinámico (máx. pocas entradas de primer nivel: ley de Hick) ---------- */
   var CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>';
   var openGroups = {};
-  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Autocuestionarios', skel: 'list', d: 'Practicá preguntas del tipo del examen teórico.' }, simulacro: { t: 'Simulacro de examen', skel: 'list', d: 'Rendí un examen con el mismo formato que el de tu municipio.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
+  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Autocuestionarios', skel: 'list', d: 'Practicá preguntas del tipo del examen teórico.' }, simulacro: { t: 'Simulacro de examen', skel: 'list', d: 'Rendí un examen con el mismo formato que el de tu municipio.' }, investigacion: { t: 'Investigación', skel: 'list', d: 'Estudios científicos que respaldan lo que enseñamos en las clases.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
 
   function buildTree(list) {
     tree = []; subById = {}; list = list.map(function (x) { return Object.assign({}, x); });
@@ -102,7 +102,7 @@
       h += '<li><button class="nav-group-btn" type="button" aria-expanded="' + !!open + '" aria-controls="grp' + i + '" data-grp="' + i + '" data-sec="' + esc(t.id) + '">' + esc(t.title) + CHEV + '</button>' +
         '<ul class="nav-sub" id="grp' + i + '"' + (open ? '' : ' hidden') + '>' + t.subs.map(function (s) { return link('s-' + s.id, s.title, cur); }).join('') + '</ul></li>';
     });
-    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Autocuestionarios', cur) + link('simulacro', 'Simulacro de examen', cur) + link('proxima-clase', 'Próxima clase', cur);
+    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Autocuestionarios', cur) + link('simulacro', 'Simulacro de examen', cur) + link('investigacion', 'Investigación', cur) + link('proxima-clase', 'Próxima clase', cur);
   }
 
   /* ---------- shell ---------- */
@@ -468,7 +468,7 @@
 
   function inicioView() {
     var tiles = tree.map(function (t) { return ['s-' + t.subs[0].id, t.title, t.subs.slice(0, 3).map(function (s) { return s.title; }).join(', ')]; });
-    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Autocuestionarios', 'Practicá para el examen teórico.'], ['simulacro', 'Simulacro de examen', 'Rendí con el tiempo y el puntaje reales.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
+    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Autocuestionarios', 'Practicá para el examen teórico.'], ['simulacro', 'Simulacro de examen', 'Rendí con el tiempo y el puntaje reales.'], ['investigacion', 'Investigación', 'Estudios que respaldan lo que enseñamos.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
     return '<div class="view-head"><h1 id="view-title" tabindex="-1">Hola, ' + esc((session.full_name || session.username).split(' ')[0]) + '</h1><p>Tu material de estudio, siempre disponible.</p></div>' +
       '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#' + t[0] + '"><h2>' + esc(t[1]) + '</h2><p>' + esc(t[2]) + '</p></a>'; }).join('') + '</div>';
   }
@@ -533,12 +533,45 @@
   function content(id) {
     if (id === 'inicio') return Promise.resolve(inicioView());
     if (id === 'proxima-clase') return Promise.resolve(head(id) + proximaView());
+    if (id === 'investigacion') return Promise.resolve(head(id) + researchView());
     if (id === 'novedades') return Promise.all([API.listNews(), API.listFavorites().catch(function () { return []; })]).then(function (r) { return head(id) + newsView(r[0], r[1]); });
     if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + quizView(session && session.role !== 'admin' ? simBank(q, SIM[session.municipality] ? session.municipality : 'zarate') : q); });
     if (id === 'simulacro') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + simView(q); });
     var sub = subById[id];
     return API.listContent(sub.id).then(function (items) {
       return head(id) + (sub.layout === 'checklist' ? checklistView(items) : sub.layout === 'videos' ? videoGrid(items) : fileList(items));
+    });
+  }
+
+  function apaHtml(t) { return esc(t).replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/(https?:\/\/\S+)/g, '<span class="apa-url">$1</span>'); }
+  function researchView() {
+    var T = window.INVESTIGACION || [];
+    if (!T.length) return '<p class="empty">Todavía no hay estudios cargados.</p>';
+    return T.map(function (t) {
+      return '<section class="res-topic" aria-labelledby="rt-' + esc(t.id) + '"><h2 id="rt-' + esc(t.id) + '">' + esc(t.titulo) + '</h2><p class="res-q">' + esc(t.pregunta) + '</p>' +
+        '<p class="res-concl"><strong>En resumen:</strong> ' + esc(t.conclusion) + '</p><div class="res-list">' + t.articulos.map(function (a, i) {
+          var k = t.id + '-' + i;
+          return '<article class="res-art"><h3>' + esc(a.titulo) + '</h3><p class="res-by">' + esc(a.autores) + '</p>' +
+            a.resumen.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
+            (a.limite ? '<p class="res-lim"><strong>Tené en cuenta:</strong> ' + esc(a.limite) + '</p>' : '') +
+            '<button class="btn btn-ghost res-more" type="button" aria-expanded="false" aria-controls="ref-' + k + '">Obtener más información</button>' +
+            '<div class="res-ref" id="ref-' + k + '" hidden><p class="res-ref-h">Referencia (APA 7)</p><p class="res-apa">' + apaHtml(a.apa) + '</p>' +
+            '<div class="res-ref-act"><a class="btn btn-primary" href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir el artículo<span class="visually-hidden"> (se abre en una pestaña nueva)</span></a><button class="btn btn-ghost" type="button" data-copy-apa="' + esc(a.apa.replace(/\*/g, '')) + '">Copiar referencia</button></div></div></article>';
+        }).join('') + '</div></section>';
+    }).join('');
+  }
+  function bindResearch() {
+    document.querySelectorAll('.res-more').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = document.getElementById(b.getAttribute('aria-controls')), open = b.getAttribute('aria-expanded') === 'true';
+        b.setAttribute('aria-expanded', String(!open)); p.hidden = open; b.textContent = open ? 'Obtener más información' : 'Ocultar información';
+      });
+    });
+    document.querySelectorAll('[data-copy-apa]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-copy-apa'), done = function () { b.textContent = 'Copiada'; setTimeout(function () { b.textContent = 'Copiar referencia'; }, 1800); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () {}); 
+      });
     });
   }
 
@@ -557,7 +590,7 @@
     Promise.all([content(id), minWait]).then(function (r) {
       if (my !== token) return;
       view.innerHTML = r[0]; view.removeAttribute('aria-busy');
-      bindQuiz(); bindSim(); bindChecklist(); loadThumbs();
+      bindQuiz(); bindSim(); bindResearch(); bindChecklist(); loadThumbs();
       if (first !== true) { var h = document.getElementById('view-title'); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     }).catch(function (x) {
       if (my !== token) return;
