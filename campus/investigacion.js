@@ -23,5 +23,13 @@ window.INVESTIGACION = [
       { apa: 'Georgiev, Z. A., & Kunchev, L. P. (2019). Study of the stresses in the front suspension components of a car passing over speed breakers. *IOP Conference Series: Materials Science and Engineering, 664*(1), Article 012012. https://doi.org/10.1088/1757-899X/664/1/012012', url: 'https://doi.org/10.1088/1757-899X/664/1/012012' },
       { apa: 'Schramm, T., Zwosta, T., & Prokop, G. (2025). Investigation and phenomenological modeling of degraded twin-tube shock absorbers for oil and gas loss. *Vehicles, 7*(1), Article 26. https://doi.org/10.3390/vehicles7010026', url: 'https://doi.org/10.3390/vehicles7010026' }
     ]
+  },
+  {
+    id: 'izquierda',
+    afirmacion: 'No pasa nada por ir siempre por el carril izquierdo',
+    resumen: 'Sí pasa. Evitar el carril derecho y circular siempre por la izquierda hace que la ruta fluya peor y aumenta el riesgo: en un estudio sobre autopistas de Turquía, las situaciones críticas fueron casi cuatro veces más probables que en condiciones ideales, y los más perjudicados fueron los autos y colectivos que van más rápido.',
+    articulos: [
+      { apa: 'Doğan, E. (2025). Effects of rightmost lane avoidance phenomenon on road performance and safety: A case study in Türkiye. *International Journal of Engineering Research and Development, 17*(2), 432–448. https://doi.org/10.29137/ijerad.1607621', url: 'https://doi.org/10.29137/ijerad.1607621' }
+    ]
   }
 ];
