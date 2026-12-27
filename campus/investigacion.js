@@ -1,26 +1,27 @@
-/* Sección "Investigación". Para sumar un tema o un artículo, copiá un bloque y completá los datos.
-   - afirmacion: lo que se suele discutir.  - veredicto: la respuesta corta.
-   - resultado: qué mostró cada artículo, en una o dos frases.
-   - apa / url: lo que se ve al tocar "Obtener más información" (cursiva con *...*). */
+/* Sección "Investigación". Para sumar un tema, copiá un bloque y completá los datos.
+   - afirmacion: lo que se suele discutir (es el título que se ve).
+   - resumen: respuesta corta, en palabras simples.
+   - articulos: referencias en APA 7 (cursiva con *...*) y el enlace al artículo. */
 window.INVESTIGACION = [
   {
     id: 'velocidad',
-    titulo: 'Velocidad al conducir',
-    afirmacion: '“Es más seguro ir muy despacio que ir a la velocidad del resto del tránsito.”',
-    veredicto: 'No. Ir muy por debajo de la velocidad del tránsito genera más conflictos, no menos.',
+    afirmacion: 'Es más seguro ir muy despacio que ir a la velocidad del resto del tránsito',
+    resumen: 'No. Un vehículo muy lento forma colas detrás de él y aumenta los conflictos con los demás, y cuanto más lento va, peor es el efecto. El riesgo de chocar por detrás depende más de la distancia que se deja y de cómo se reacciona que de ir despacio.',
     articulos: [
-      {
-        autores: 'Xu, Ma y Tang (2022)',
-        resultado: 'Un vehículo lento forma colas detrás de él y aumenta los conflictos con otros vehículos. Cuanto más lento va, peor es el efecto.',
-        apa: 'Xu, C., Ma, J., & Tang, X. (2022). A simulation-based study of the influence of low-speed vehicles on expressway traffic safety. *Sustainability, 14*(19), Article 12165. https://doi.org/10.3390/su141912165',
-        url: 'https://doi.org/10.3390/su141912165'
-      },
-      {
-        autores: 'Zhang, Wang y Lu (2019)',
-        resultado: 'El riesgo de chocar por detrás depende de la distancia que se deja con el de adelante y de cómo se reacciona al frenar, no solo de ir más o menos rápido.',
-        apa: 'Zhang, J., Wang, Y., & Lu, G. (2019). Impact of heterogeneity of car-following behavior on rear-end crash risk. *Accident Analysis & Prevention, 125*, 275–289. https://doi.org/10.1016/j.aap.2019.02.018',
-        url: 'https://doi.org/10.1016/j.aap.2019.02.018'
-      }
+      { apa: 'Xu, C., Ma, J., & Tang, X. (2022). A simulation-based study of the influence of low-speed vehicles on expressway traffic safety. *Sustainability, 14*(19), Article 12165. https://doi.org/10.3390/su141912165', url: 'https://doi.org/10.3390/su141912165' },
+      { apa: 'Zhang, J., Wang, Y., & Lu, G. (2019). Impact of heterogeneity of car-following behavior on rear-end crash risk. *Accident Analysis & Prevention, 125*, 275–289. https://doi.org/10.1016/j.aap.2019.02.018', url: 'https://doi.org/10.1016/j.aap.2019.02.018' }
+    ]
+  },
+  {
+    id: 'reductores',
+    afirmacion: 'Los reductores de velocidad solo traen beneficios para la seguridad',
+    resumen: 'No. Un reductor mal diseñado o mal ubicado tiene costos: cada uno demora a una ambulancia entre 8 y 16 segundos (casi un minuto si queda detrás de un vehículo lento) y exige a la suspensión y al agarre de las ruedas. Y un auto con la suspensión desgastada se maneja y frena peor.',
+    articulos: [
+      { apa: 'Öz, E., Küçükkelepçe, O., Kurt, O., & Çavuş, A. C. (2023). Effect of speed humps on ambulance delay. *Cureus, 15*(1), Article e33722. https://doi.org/10.7759/cureus.33722', url: 'https://doi.org/10.7759/cureus.33722' },
+      { apa: 'García Pozuelo, D., Gauchía Babé, A., Olmeda Santamaría, E., & Díaz López, V. (2014). Bump modeling and vehicle vertical dynamics prediction. *Advances in Mechanical Engineering, 6*, Article 736576. https://doi.org/10.1155/2014/736576', url: 'https://doi.org/10.1155/2014/736576' },
+      { apa: 'Lenahatu, A., & Yamin, M. (2024). Ride test on vehicles travelling over speed bumps: Simulation with CarSim software. *International Journal of Innovation in Mechanical Engineering and Advanced Materials, 6*(2), 107–118. https://doi.org/10.22441/ijimeam.v6i2.26135', url: 'https://doi.org/10.22441/ijimeam.v6i2.26135' },
+      { apa: 'Georgiev, Z. A., & Kunchev, L. P. (2019). Study of the stresses in the front suspension components of a car passing over speed breakers. *IOP Conference Series: Materials Science and Engineering, 664*(1), Article 012012. https://doi.org/10.1088/1757-899X/664/1/012012', url: 'https://doi.org/10.1088/1757-899X/664/1/012012' },
+      { apa: 'Schramm, T., Zwosta, T., & Prokop, G. (2025). Investigation and phenomenological modeling of degraded twin-tube shock absorbers for oil and gas loss. *Vehicles, 7*(1), Article 26. https://doi.org/10.3390/vehicles7010026', url: 'https://doi.org/10.3390/vehicles7010026' }
     ]
   }
 ];

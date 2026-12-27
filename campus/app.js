@@ -547,30 +547,27 @@
   function researchView() {
     var T = window.INVESTIGACION || [];
     if (!T.length) return '<p class="empty">Todavía no hay estudios cargados.</p>';
-    return T.map(function (t) {
-      return '<section class="res-topic" aria-labelledby="rt-' + esc(t.id) + '"><h2 id="rt-' + esc(t.id) + '">' + esc(t.titulo) + '</h2>' +
-        '<p class="res-claim">' + esc(t.afirmacion) + '</p><p class="res-concl">' + esc(t.veredicto) + '</p><div class="res-list">' + t.articulos.map(function (a, i) {
-          var k = t.id + '-' + i;
-          return '<article class="res-art"><p class="res-by">' + esc(a.autores) + '</p><p>' + esc(a.resultado) + '</p>' +
-            '<button class="btn btn-ghost res-more" type="button" aria-expanded="false" aria-controls="ref-' + k + '">Obtener más información</button>' +
-            '<div class="res-ref" id="ref-' + k + '" hidden><p class="res-apa">' + apaHtml(a.apa) + '</p>' +
-            '<div class="res-ref-act"><a class="btn btn-primary" href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir el artículo<span class="visually-hidden"> (se abre en una pestaña nueva)</span></a><button class="btn btn-ghost" type="button" data-copy-apa="' + esc(a.apa.replace(/\*/g, '')) + '">Copiar referencia</button></div></div></article>';
-        }).join('') + '</div></section>';
-    }).join('');
+    return '<div class="inv-list">' + T.map(function (t) {
+      return '<section class="inv-row"><button class="inv-main" type="button" aria-expanded="false" aria-controls="inv-' + esc(t.id) + '"><span class="inv-title">' + esc(t.afirmacion) + '</span><span class="inv-chev" aria-hidden="true">▾</span></button>' +
+        '<div class="inv-body" id="inv-' + esc(t.id) + '" hidden><p>' + esc(t.resumen) + '</p>' +
+        '<button class="btn btn-ghost inv-more" type="button" aria-expanded="false" aria-controls="invref-' + esc(t.id) + '">Ver más</button>' +
+        '<ul class="inv-refs" id="invref-' + esc(t.id) + '" hidden>' + t.articulos.map(function (a) {
+          return '<li><span class="inv-apa">' + apaHtml(a.apa) + '</span><a class="inv-open" href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir<span class="visually-hidden"> artículo (pestaña nueva)</span></a></li>';
+        }).join('') + '</ul></div></section>';
+    }).join('') + '</div><p class="news-disclaimer">Son estudios publicados que respaldan lo que explicamos en las clases. Si te interesa, buscalos con el enlace.</p>';
   }
   function bindResearch() {
-    document.querySelectorAll('.res-more').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var p = document.getElementById(b.getAttribute('aria-controls')), open = b.getAttribute('aria-expanded') === 'true';
-        b.setAttribute('aria-expanded', String(!open)); p.hidden = open; b.textContent = open ? 'Obtener más información' : 'Ocultar información';
+    function tog(sel, label, labelOpen) {
+      document.querySelectorAll(sel).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var p = document.getElementById(b.getAttribute('aria-controls')), open = b.getAttribute('aria-expanded') === 'true';
+          b.setAttribute('aria-expanded', String(!open)); p.hidden = open;
+          if (label) b.textContent = open ? label : labelOpen;
+          else b.closest('.inv-row').classList.toggle('is-open', !open);
+        });
       });
-    });
-    document.querySelectorAll('[data-copy-apa]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var t = b.getAttribute('data-copy-apa'), done = function () { b.textContent = 'Copiada'; setTimeout(function () { b.textContent = 'Copiar referencia'; }, 1800); };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () {}); 
-      });
-    });
+    }
+    tog('.inv-main'); tog('.inv-more', 'Ver más', 'Ocultar');
   }
 
   var token = 0;
