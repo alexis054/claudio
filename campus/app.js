@@ -78,7 +78,7 @@
   /* ---------- menú dinámico (máx. pocas entradas de primer nivel: ley de Hick) ---------- */
   var CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>';
   var openGroups = {};
-  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Autocuestionarios', skel: 'list', d: 'Practicá preguntas del tipo del examen teórico.' }, simulacro: { t: 'Simulacro de examen', skel: 'list', d: 'Rendí un examen con el mismo formato que el de tu municipio.' }, investigacion: { t: 'Investigación', skel: 'list', d: 'Estudios científicos que respaldan lo que enseñamos en las clases.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
+  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Banco de preguntas', skel: 'list', d: 'Todas las preguntas del examen teórico, con la respuesta correcta.' }, simulacro: { t: 'Simulacro de examen', skel: 'list', d: 'Rendí un examen con el mismo formato que el de tu municipio.' }, investigacion: { t: '¿Es verdad?', skel: 'list', d: 'Lo que decimos en clase, con estudios que lo respaldan.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
 
   function buildTree(list) {
     tree = []; subById = {}; list = list.map(function (x) { return Object.assign({}, x); });
@@ -102,7 +102,7 @@
       h += '<li><button class="nav-group-btn" type="button" aria-expanded="' + !!open + '" aria-controls="grp' + i + '" data-grp="' + i + '" data-sec="' + esc(t.id) + '">' + esc(t.title) + CHEV + '</button>' +
         '<ul class="nav-sub" id="grp' + i + '"' + (open ? '' : ' hidden') + '>' + t.subs.map(function (s) { return link('s-' + s.id, s.title, cur); }).join('') + '</ul></li>';
     });
-    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Autocuestionarios', cur) + link('simulacro', 'Simulacro de examen', cur) + link('investigacion', 'Investigación', cur) + link('proxima-clase', 'Próxima clase', cur);
+    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Banco de preguntas', cur) + link('simulacro', 'Simulacro de examen', cur) + link('investigacion', '¿Es verdad?', cur) + link('proxima-clase', 'Próxima clase', cur);
   }
 
   /* ---------- shell ---------- */
@@ -125,7 +125,7 @@
         (s.role === 'admin' ? '<a class="cfg-item" href="../admin/index.html">Administración</a>' : '') +
         '<button class="cfg-item" id="chpw" type="button">Cambiar contraseña</button>' +
         '<button class="cfg-item" id="logout" type="button">Salir</button></div></div></div></header>' +
-        '<main class="campus-main" id="main" tabindex="-1"><div id="view"></div></main></div>' + '<nav class="tabbar" id="tabbar" aria-label="Secciones principales"><a href="#inicio" data-tab="inicio"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg><span>Inicio</span></a><a href="#novedades" data-tab="novedades"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5Z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg><span>Novedades</span></a><a href="#cuestionarios" data-tab="cuestionarios"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg><span>Practicar</span></a><a href="#proxima-clase" data-tab="proxima-clase"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span>Clase</span></a></nav>' + '</div>';
+        '<main class="campus-main" id="main" tabindex="-1"><div id="view"></div></main></div>' + '<nav class="tabbar" id="tabbar" aria-label="Secciones principales"><a href="#inicio" data-tab="inicio"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg><span>Inicio</span></a><a href="#novedades" data-tab="novedades"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5Z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg><span>Novedades</span></a><a href="#cuestionarios" data-tab="cuestionarios"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg><span>Preguntas</span></a><a href="#proxima-clase" data-tab="proxima-clase"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span>Clase</span></a></nav>' + '</div>';
       document.getElementById('logout').addEventListener('click', logout);
       var cb = document.getElementById('cfg-btn'), cm = document.getElementById('cfg-menu');
       function cfg(open, back) { cm.hidden = !open; cb.setAttribute('aria-expanded', String(open)); if (open) cm.querySelector('.cfg-item').focus(); else if (back) cb.focus(); }
@@ -329,6 +329,28 @@
     var n = CFG.quizSize || 20, list = pick(q, n);
     return (q.length > list.length ? '<p class="quiz-note">Cada intento muestra ' + list.length + ' preguntas al azar, de un total de ' + q.length + '.</p>' : '') + '<div id="quiz-box">' + quizForm(list) + '</div>';
   }
+  function bankView(q) {
+    if (!q.length) return empty('Todavía no hay preguntas cargadas.');
+    var isAdmin = session && session.role === 'admin', L = ['A', 'B', 'C', 'D', 'E'];
+    return '<div class="bank-tools"><label class="visually-hidden" for="bank-q">Buscar en las preguntas</label><input id="bank-q" type="search" placeholder="Buscar una pregunta o palabra…" autocomplete="off"><p id="bank-n" class="bank-n" aria-live="polite">' + q.length + ' preguntas</p></div>' +
+      '<ol class="bank-list" id="bank">' + q.map(function (it, i) {
+        return '<li class="bank-q"><p class="bank-t"><span class="bank-num">' + (i + 1) + '</span>' + esc(it.question) + (isAdmin ? ' <span class="badge">' + esc(it.bank === 'campana' ? 'Campana' : it.bank === 'ambos' ? 'Ambos' : 'Zárate') + '</span>' : '') + '</p><ul class="bank-opts">' +
+          it.options.map(function (o, j) { return '<li class="' + (j === it.correct ? 'is-right' : '') + '"><span class="bank-l">' + L[j] + '</span><span>' + esc(o) + (j === it.correct ? '<span class="visually-hidden"> (respuesta correcta)</span>' : '') + '</span></li>'; }).join('') + '</ul>' +
+          (it.explanation ? '<p class="explain">' + esc(it.explanation) + '</p>' : '') + '</li>';
+      }).join('') + '</ol><p id="bank-none" class="empty" hidden>No hay preguntas que coincidan con tu búsqueda.</p>';
+  }
+  function bindBank() {
+    var inp = document.getElementById('bank-q'); if (!inp) return;
+    var items = [].slice.call(document.querySelectorAll('#bank > li')), txt = items.map(function (li) { return li.textContent.toLowerCase(); });
+    function norm(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    txt = txt.map(norm);
+    inp.addEventListener('input', function () {
+      var v = norm(inp.value.trim()), n = 0;
+      items.forEach(function (li, i) { var ok = !v || txt[i].indexOf(v) !== -1; li.hidden = !ok; if (ok) n++; });
+      document.getElementById('bank-n').textContent = v ? n + ' de ' + items.length + ' preguntas' : items.length + ' preguntas';
+      document.getElementById('bank-none').hidden = n > 0;
+    });
+  }
   function bindQuiz() {
     var f = document.getElementById('quiz'); if (!f) return;
     var again = document.getElementById('again');
@@ -355,7 +377,7 @@
   var simTimer = null, simRunning = false, simAll = [];
   function stopSim() { if (simTimer) { clearInterval(simTimer); simTimer = null; } simRunning = false; window.onbeforeunload = null; }
   function practiceTabs(cur) {
-    return '<nav class="sub-tabs" aria-label="Práctica"><a class="chip" href="#cuestionarios"' + (cur === 'cuestionarios' ? ' aria-current="page"' : '') + '>Práctica libre</a><a class="chip" href="#simulacro"' + (cur === 'simulacro' ? ' aria-current="page"' : '') + '>Simulacro de examen</a></nav>';
+    return '<nav class="sub-tabs" aria-label="Práctica"><a class="chip" href="#cuestionarios"' + (cur === 'cuestionarios' ? ' aria-current="page"' : '') + '>Banco de preguntas</a><a class="chip" href="#simulacro"' + (cur === 'simulacro' ? ' aria-current="page"' : '') + '>Simulacro de examen</a></nav>';
   }
   function simBank(all, key) { return all.filter(function (q) { return !q.bank || q.bank === key || q.bank === 'ambos'; }); }
   function simNeeded(total, cfg) { return Math.ceil(total * cfg.pass / 100 - 1e-9); }
@@ -468,7 +490,7 @@
 
   function inicioView() {
     var tiles = tree.map(function (t) { return ['s-' + t.subs[0].id, t.title, t.subs.slice(0, 3).map(function (s) { return s.title; }).join(', ')]; });
-    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Autocuestionarios', 'Practicá para el examen teórico.'], ['simulacro', 'Simulacro de examen', 'Rendí con el tiempo y el puntaje reales.'], ['investigacion', 'Investigación', 'Estudios que respaldan lo que enseñamos.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
+    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Banco de preguntas', 'Todas las preguntas del examen con su respuesta.'], ['simulacro', 'Simulacro de examen', 'Rendí con el tiempo y el puntaje reales.'], ['investigacion', '¿Es verdad?', 'Lo que decimos en clase, respaldado por estudios.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
     return '<div class="view-head"><h1 id="view-title" tabindex="-1">Hola, ' + esc((session.full_name || session.username).split(' ')[0]) + '</h1><p>Tu material de estudio, siempre disponible.</p></div>' +
       '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#' + t[0] + '"><h2>' + esc(t[1]) + '</h2><p>' + esc(t[2]) + '</p></a>'; }).join('') + '</div>';
   }
@@ -535,7 +557,7 @@
     if (id === 'proxima-clase') return Promise.resolve(head(id) + proximaView());
     if (id === 'investigacion') return Promise.resolve(head(id) + researchView());
     if (id === 'novedades') return Promise.all([API.listNews(), API.listFavorites().catch(function () { return []; })]).then(function (r) { return head(id) + newsView(r[0], r[1]); });
-    if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + quizView(session && session.role !== 'admin' ? simBank(q, SIM[session.municipality] ? session.municipality : 'zarate') : q); });
+    if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + bankView(session && session.role !== 'admin' ? simBank(q, SIM[session.municipality] ? session.municipality : 'zarate') : q); });
     if (id === 'simulacro') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + simView(q); });
     var sub = subById[id];
     return API.listContent(sub.id).then(function (items) {
@@ -588,7 +610,7 @@
     Promise.all([content(id), minWait]).then(function (r) {
       if (my !== token) return;
       view.innerHTML = r[0]; view.removeAttribute('aria-busy');
-      bindQuiz(); bindSim(); bindResearch(); bindChecklist(); loadThumbs();
+      bindQuiz(); bindBank(); bindSim(); bindResearch(); bindChecklist(); loadThumbs();
       if (first !== true) { var h = document.getElementById('view-title'); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     }).catch(function (x) {
       if (my !== token) return;
