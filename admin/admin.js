@@ -404,6 +404,7 @@
       '<fieldset style="border:0;padding:0;margin:var(--space-4) 0 0;display:grid;gap:var(--space-2)"><legend style="font-weight:700;font-size:var(--text-sm);margin-bottom:var(--space-2)">Opciones (marcá la correcta)</legend>' +
       [0, 1, 2, 3].map(function (i) { return '<div class="opt-row"><input type="radio" name="correct" value="' + i + '" id="r' + i + '" aria-label="Opción ' + (i + 1) + ' es la correcta"' + (i === ok ? ' checked' : '') + '><input id="o' + i + '" name="o' + i + '" aria-label="Opción ' + (i + 1) + '" value="' + esc(opts[i]) + '" autocomplete="off" style="min-height:var(--target-min);padding:var(--space-2) var(--space-3);font:inherit;border:2px solid var(--ink-500);border-radius:var(--radius-sm);width:100%"></div>'; }).join('') + '</fieldset>' +
       '<div style="margin-top:var(--space-4)">' + field('q-e', 'Explicación de la respuesta', '<textarea id="q-e" name="explanation">' + esc(q && q.explanation) + '</textarea>') + '</div>' +
+      '<div style="margin-top:var(--space-4)">' + field('q-b', 'Banco (simulacro)', '<select id="q-b" name="bank">' + [['zarate', 'Zárate'], ['campana', 'Campana'], ['ambos', 'Ambos municipios']].map(function (b) { return '<option value="' + b[0] + '"' + ((q && q.bank || 'zarate') === b[0] ? ' selected' : '') + '>' + b[1] + '</option>'; }).join('') + '</select>') + '</div>' +
       '<label class="check"><input type="checkbox" name="published"' + (!q || q.published ? ' checked' : '') + '> Visible para los alumnos</label>',
       'Guardar', function (f) {
         var o = [0, 1, 2, 3].map(function (i) { return f['o' + i].value.trim(); }).filter(Boolean);
@@ -413,7 +414,7 @@
         if (!all[correct]) throw new Error('La opción marcada como correcta está vacía.');
         // compactar opciones vacías y recalcular el índice de la correcta
         var idx = 0; for (var i = 0; i < correct; i++) if (all[i]) idx++;
-        return API.saveQuestion({ id: q && q.id, question: f.question.value.trim(), options: o, correct: idx, explanation: f.explanation.value.trim(), published: f.published.checked }).then(function () { toast('Pregunta guardada'); refresh(); });
+        return API.saveQuestion({ id: q && q.id, question: f.question.value.trim(), options: o, correct: idx, explanation: f.explanation.value.trim(), published: f.published.checked, bank: f.bank.value }).then(function () { toast('Pregunta guardada'); refresh(); });
       });
   }
 
@@ -482,9 +483,9 @@
     return rows.filter(function (r) { return r.some(function (x) { return x.trim() !== ''; }); });
   }
   function norm(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
-  function mapQuestions(rows, existing) {
+  function mapQuestions(rows, existing, bank) {
     var out = { ok: [], errors: [], dup: 0 }, seen = {};
-    existing.forEach(function (q) { seen[norm(q.question)] = 1; });
+    existing.forEach(function (q) { if (!bank || (q.bank || 'zarate') === bank || q.bank === 'ambos') seen[norm(q.question)] = 1; });
     if (!rows.length) return out;
     var head = rows[0].map(norm), hasHead = /^(pregunta|question|enunciado)/.test(head[0] || ''), col = { q: 0, opts: [1, 2, 3, 4], c: 5, e: 6 }, start = 0;
     if (hasHead) {
@@ -510,7 +511,7 @@
       var ci = 0; for (var k = 0; k < idx; k++) if (raw[k]) ci++;
       if (seen[norm(qt)]) { out.dup++; continue; }
       seen[norm(qt)] = 1;
-      out.ok.push({ question: qt, options: o, correct: ci, explanation: col.e >= 0 ? (x[col.e] || '').trim() : '', published: true });
+      out.ok.push({ question: qt, options: o, correct: ci, explanation: col.e >= 0 ? (x[col.e] || '').trim() : '', published: true, bank: bank || 'zarate' });
     }
     return out;
   }
@@ -528,6 +529,7 @@
     dialog('<h2>Importar preguntas desde CSV</h2>' +
       '<p>Cargá muchas preguntas de una vez. Armá la planilla en Excel o Google Sheets y guardala como <strong>CSV</strong>.</p>' +
       '<ol class="imp-steps"><li><a href="' + href + '" download="plantilla-preguntas.csv">Descargá la plantilla</a> y reemplazá los ejemplos.</li><li>Columnas: <code>pregunta</code>, <code>opcion1</code> a <code>opcion4</code>, <code>correcta</code> (1 a 4, o A a D) y <code>explicacion</code> (opcional).</li><li>Elegí el archivo o pegá el contenido acá abajo.</li></ol>' +
+      field('imp-bank', 'Banco de preguntas', '<select id="imp-bank"><option value="zarate">Zárate</option><option value="campana">Campana</option><option value="ambos">Ambos municipios</option></select>') +
       field('imp-file', 'Archivo CSV', '<input id="imp-file" type="file" accept=".csv,text/csv,text/plain">') +
       field('imp-text', 'O pegá las filas', '<textarea id="imp-text" rows="4" spellcheck="false" placeholder="pregunta;opcion1;opcion2;opcion3;opcion4;correcta;explicacion"></textarea>') +
       '<label class="check"><input type="checkbox" id="imp-pub" checked> Visibles para los alumnos</label>' +
@@ -535,7 +537,7 @@
       '<div class="dlg-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancelar</button><button class="btn btn-primary" type="button" id="imp-go" disabled>Importar</button></div>', function (d) {
       var out = d.querySelector('#imp-out'), go = d.querySelector('#imp-go'), txt = d.querySelector('#imp-text');
       function analyze(text) {
-        parsed = mapQuestions(parseCSV(text), existing);
+        parsed = mapQuestions(parseCSV(text), existing, d.querySelector('#imp-bank').value);
         var n = parsed.ok.length, h = '';
         if (n) h += '<p><strong>' + n + '</strong> ' + (n === 1 ? 'pregunta lista' : 'preguntas listas') + ' para importar.</p>';
         else if (text.trim()) h += '<p>No hay preguntas válidas para importar.</p>';
@@ -547,6 +549,7 @@
       d.querySelector('[data-cancel]').addEventListener('click', function () { d.close(); });
       d.querySelector('#imp-file').addEventListener('change', function (e) { var f = e.target.files[0]; if (!f) return; readFileText(f).then(function (t) { txt.value = t; analyze(t); }); });
       txt.addEventListener('input', function () { analyze(txt.value); });
+      d.querySelector('#imp-bank').addEventListener('change', function () { if (txt.value.trim()) analyze(txt.value); });
       go.addEventListener('click', function () {
         var pub = d.querySelector('#imp-pub').checked, errBox = d.querySelector('#imp-err'); errBox.innerHTML = '';
         parsed.ok.forEach(function (q) { q.published = pub; }); go.disabled = true; go.textContent = 'Importando…';

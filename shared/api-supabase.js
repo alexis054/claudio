@@ -95,7 +95,17 @@
       return this.mediaUrl(item);
     },
     listQuestions: function () { return sb.from('quiz_questions').select('*').eq('published', true).order('created_at').then(ok); },
-    saveAttempt: function (score, total) { return sb.from('quiz_attempts').insert({ score: score, total: total }).then(function (r) { if (r.error) return fail(r.error); }); },
+    saveAttempt: function (score, total, extra) {
+      var row = { score: score, total: total };
+      if (extra) { row.mode = extra.mode; row.bank = extra.bank; row.passed = extra.passed; row.seconds = extra.seconds; }
+      return sb.from('quiz_attempts').insert(row).then(function (r) { if (r.error) return fail(r.error); });
+    },
+    listSimAttempts: function () {
+      return sb.auth.getSession().then(function (r) {
+        var uid = r.data.session && r.data.session.user.id; if (!uid) return [];
+        return sb.from('quiz_attempts').select('*').eq('user_id', uid).eq('mode', 'simulacro').order('created_at', { ascending: false }).limit(6).then(function (x) { return x.error ? [] : x.data; });
+      });
+    },
 
     listStudents: function () { return sb.from('profiles').select('*').eq('role', 'student').order('full_name').then(ok); },
     createStudent: function (s) { return fn({ action: 'create', username: s.username, password: s.password, full_name: s.full_name, course: s.course, phone: s.phone || '' }); },
@@ -120,12 +130,12 @@
     deleteContent: function (id) { return sb.from('content_items').delete().eq('id', id).then(function (r) { if (r.error) return fail(r.error); return true; }); },
     listQuestionsAdmin: function () { return sb.from('quiz_questions').select('*').order('created_at').then(ok); },
     saveQuestion: function (q) {
-      var row = { question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: !!q.published };
+      var row = { question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: !!q.published, bank: q.bank || 'zarate' };
       var r = q.id ? sb.from('quiz_questions').update(row).eq('id', q.id) : sb.from('quiz_questions').insert(row);
       return r.then(function (x) { if (x.error) return fail(x.error); return true; });
     },
     importQuestions: function (list) {
-      var rows = list.map(function (q) { return { question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: q.published !== false }; });
+      var rows = list.map(function (q) { return { question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: q.published !== false, bank: q.bank || 'zarate' }; });
       var chain = Promise.resolve(0);
       for (var i = 0; i < rows.length; i += 200) (function (chunk) {
         chain = chain.then(function (n) { return sb.from('quiz_questions').insert(chunk).then(function (r) { return r.error ? fail(r.error) : n + chunk.length; }); });

@@ -78,7 +78,7 @@
   /* ---------- menú dinámico (máx. pocas entradas de primer nivel: ley de Hick) ---------- */
   var CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>';
   var openGroups = {};
-  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Autocuestionarios', skel: 'list', d: 'Practicá preguntas del tipo del examen teórico.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
+  var FIXED = { inicio: { t: 'Inicio', skel: 'tiles' }, cuestionarios: { t: 'Autocuestionarios', skel: 'list', d: 'Practicá preguntas del tipo del examen teórico.' }, simulacro: { t: 'Simulacro de examen', skel: 'list', d: 'Rendí un examen con el mismo formato que el de tu municipio.' }, novedades: { t: 'Novedades', skel: 'list', d: 'Cambios en las normas de tránsito que afectan a Zárate y Campana.' }, 'proxima-clase': { t: 'Próxima clase', skel: 'list', d: 'Reservá tu lugar en la siguiente clase.' } };
 
   function buildTree(list) {
     tree = []; subById = {}; list = list.map(function (x) { return Object.assign({}, x); });
@@ -102,7 +102,7 @@
       h += '<li><button class="nav-group-btn" type="button" aria-expanded="' + !!open + '" aria-controls="grp' + i + '" data-grp="' + i + '" data-sec="' + esc(t.id) + '">' + esc(t.title) + CHEV + '</button>' +
         '<ul class="nav-sub" id="grp' + i + '"' + (open ? '' : ' hidden') + '>' + t.subs.map(function (s) { return link('s-' + s.id, s.title, cur); }).join('') + '</ul></li>';
     });
-    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Autocuestionarios', cur) + link('proxima-clase', 'Próxima clase', cur);
+    return h + link('novedades', 'Novedades', cur) + link('cuestionarios', 'Autocuestionarios', cur) + link('simulacro', 'Simulacro de examen', cur) + link('proxima-clase', 'Próxima clase', cur);
   }
 
   /* ---------- shell ---------- */
@@ -349,6 +349,94 @@
     });
   }
 
+  /* ---------- simulacro de examen (condiciones del examen teórico de cada municipio) ---------- */
+  var SIM = { zarate: { name: 'Zárate', n: 40, minutes: 120, pass: 75 }, campana: { name: 'Campana', n: 20, minutes: 10, pass: 80 } };
+  if (CFG.simulacros) Object.keys(CFG.simulacros).forEach(function (k) { SIM[k] = Object.assign({}, SIM[k] || {}, CFG.simulacros[k]); });
+  var simTimer = null, simRunning = false, simAll = [];
+  function stopSim() { if (simTimer) { clearInterval(simTimer); simTimer = null; } simRunning = false; window.onbeforeunload = null; }
+  function practiceTabs(cur) {
+    return '<nav class="sub-tabs" aria-label="Práctica"><a class="chip" href="#cuestionarios"' + (cur === 'cuestionarios' ? ' aria-current="page"' : '') + '>Práctica libre</a><a class="chip" href="#simulacro"' + (cur === 'simulacro' ? ' aria-current="page"' : '') + '>Simulacro de examen</a></nav>';
+  }
+  function simBank(all, key) { return all.filter(function (q) { return !q.bank || q.bank === key || q.bank === 'ambos'; }); }
+  function simNeeded(total, cfg) { return Math.ceil(total * cfg.pass / 100 - 1e-9); }
+  function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return (h ? h + ':' + (m < 10 ? '0' : '') + m : m) + ':' + (x < 10 ? '0' : '') + x; }
+  function simView(all) { simAll = all; return '<div id="sim"></div>'; }
+  function bindSim() { if (document.getElementById('sim')) simStart(); }
+  function simBox() { return document.getElementById('sim'); }
+  function simStart() {
+    stopSim();
+    var box = simBox(); if (!box) return;
+    box.innerHTML = '<div class="sim-cards">' + Object.keys(SIM).map(function (k) {
+      var c = SIM[k], avail = simBank(simAll, k).length, total = Math.min(c.n, avail), need = simNeeded(total, c);
+      return '<section class="sim-card" aria-labelledby="sc-' + k + '"><h2 id="sc-' + k + '">Examen de ' + esc(c.name) + '</h2><ul class="sim-facts"><li><strong>' + c.n + '</strong> preguntas</li><li><strong>' + (c.minutes >= 60 && c.minutes % 60 === 0 ? c.minutes / 60 + (c.minutes === 60 ? ' hora' : ' horas') : c.minutes + ' minutos') + '</strong> para responder</li><li>Se aprueba con <strong>' + c.pass + '%</strong>' + (total ? ' (' + need + ' de ' + total + ')' : '') + '</li></ul>' +
+        (avail ? (avail < c.n ? '<p class="sim-note">Por ahora hay ' + avail + ' preguntas cargadas para este examen.</p>' : '') + '<button class="btn btn-primary" type="button" data-sim="' + k + '">Empezar simulacro</button>' : '<p class="sim-note">Todavía no hay preguntas cargadas para este examen.</p>') + '</section>';
+    }).join('') + '</div><p class="quiz-note">El simulacro se hace de corrido: el reloj no se pausa y no se puede volver a una pregunta anterior. Si salís de esta pantalla, el intento se pierde.</p><div id="sim-hist"></div>';
+    box.querySelectorAll('[data-sim]').forEach(function (b) { b.addEventListener('click', function () { simRun(b.dataset.sim); }); });
+    API.listSimAttempts().then(function (h) {
+      var el = document.getElementById('sim-hist'); if (!el || !h.length) return;
+      el.innerHTML = '<h2 class="sim-h">Tus últimos simulacros</h2><ul class="sim-hist">' + h.map(function (a) {
+        var d = new Date(a.created_at), c = SIM[a.bank] || { name: a.bank || '' };
+        return '<li><span>' + d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) + ' · ' + esc(c.name) + '</span><span>' + a.score + ' de ' + a.total + '</span><span class="badge ' + (a.passed ? 'ok' : 'off') + '">' + (a.passed ? 'Aprobado' : 'Desaprobado') + '</span></li>';
+      }).join('') + '</ul>';
+    }).catch(function () {});
+  }
+  function simRun(key) {
+    var cfg = SIM[key], list = pick(simBank(simAll, key), cfg.n).map(function (q) {
+      return { question: q.question, explanation: q.explanation || '', opts: pick(q.options.map(function (t, j) { return { t: t, ok: j === q.correct }; }), q.options.length) };
+    });
+    if (!list.length) return;
+    var st = { key: key, cfg: cfg, list: list, i: 0, ok: 0, bad: 0, answers: [], start: Date.now(), deadline: Date.now() + cfg.minutes * 60000, alerted: {} };
+    simRunning = true; window.onbeforeunload = function (e) { e.preventDefault(); e.returnValue = ''; return ''; };
+    function clock() {
+      var left = Math.ceil((st.deadline - Date.now()) / 1000), el = document.getElementById('sim-clock');
+      if (left <= 0) { simFinish(st, true); return; }
+      if (el) { el.textContent = fmtTime(left); el.classList.toggle('is-low', left <= 60); }
+      var al = document.getElementById('sim-alert');
+      [300, 60].forEach(function (t) { if (cfg.minutes * 60 > t * 2 && left <= t && !st.alerted[t]) { st.alerted[t] = 1; if (al) al.textContent = 'Quedan ' + (t === 300 ? '5 minutos' : '1 minuto') + '.'; } });
+    }
+    function ask() {
+      var box = simBox(); if (!box) return;
+      var it = st.list[st.i], n = st.list.length;
+      box.innerHTML = '<div class="sim-bar"><span class="sim-pos">Pregunta <b>' + (st.i + 1) + '</b> de ' + n + '</span><span class="sim-score" id="sim-score">Correctas <b>' + st.ok + '</b> · Incorrectas <b>' + st.bad + '</b></span><span class="sim-clock" id="sim-clock" role="timer" aria-live="off">' + fmtTime((st.deadline - Date.now()) / 1000) + '</span></div>' +
+        '<div class="sim-progress" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + st.i + '"><span style="width:' + Math.round(st.i / n * 100) + '%"></span></div>' +
+        '<h2 class="sim-q" id="sim-q" tabindex="-1">' + esc(it.question) + '</h2><div class="sim-opts" role="group" aria-labelledby="sim-q">' + it.opts.map(function (o, j) { return '<button type="button" class="sim-opt" data-j="' + j + '">' + esc(o.t) + '</button>'; }).join('') + '</div>' +
+        '<div class="sim-fb" id="sim-fb" role="status" aria-live="polite"></div><div class="sim-next"><button class="btn btn-primary" type="button" id="sim-next" hidden>' + (st.i + 1 === n ? 'Ver resultado' : 'Siguiente') + '</button></div><p class="visually-hidden" id="sim-alert" role="status" aria-live="polite"></p>';
+      var done = false, btns = box.querySelectorAll('.sim-opt');
+      btns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (done) return; done = true;
+          var j = +b.dataset.j, right = it.opts[j].ok;
+          btns.forEach(function (x, k) { x.disabled = true; if (it.opts[k].ok) x.classList.add('is-right'); else if (k === j) x.classList.add('is-wrong'); });
+          if (right) st.ok++; else st.bad++;
+          st.answers.push({ it: it, chosen: j, ok: right });
+          document.getElementById('sim-score').innerHTML = 'Correctas <b>' + st.ok + '</b> · Incorrectas <b>' + st.bad + '</b>';
+          var correct = it.opts.filter(function (o) { return o.ok; })[0].t;
+          document.getElementById('sim-fb').innerHTML = '<p><strong>' + (right ? 'Correcto.' : 'Incorrecto.') + '</strong>' + (right ? '' : ' La respuesta correcta es: ' + esc(correct)) + '</p>' + (it.explanation ? '<p>' + esc(it.explanation) + '</p>' : '');
+          var nx = document.getElementById('sim-next'); nx.hidden = false; nx.focus({ preventScroll: false });
+        });
+      });
+      document.getElementById('sim-next').addEventListener('click', function () { st.i++; if (st.i >= n) simFinish(st, false); else { ask(); var q = document.getElementById('sim-q'); if (q) q.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); } });
+    }
+    ask(); simTimer = setInterval(clock, 500); clock();
+  }
+  function simFinish(st, timeUp) {
+    stopSim();
+    var box = simBox(); if (!box) return;
+    var total = st.list.length, need = simNeeded(total, st.cfg), passed = st.ok >= need, secs = Math.min(Math.round((Date.now() - st.start) / 1000), st.cfg.minutes * 60), pct = Math.round(st.ok / total * 100);
+    API.saveAttempt(st.ok, total, { mode: 'simulacro', bank: st.key, passed: passed, seconds: secs }).catch(function () {});
+    var answeredIds = st.answers.length, pending = st.list.slice(answeredIds);
+    var review = st.answers.filter(function (a) { return !a.ok; }).map(function (a) { return { it: a.it, chosen: a.it.opts[a.chosen].t }; }).concat(pending.map(function (it) { return { it: it, chosen: null }; }));
+    box.innerHTML = '<div class="sim-result ' + (passed ? 'is-pass' : 'is-fail') + '" role="status"><p class="sim-verdict">' + (passed ? 'Aprobado' : 'Desaprobado') + '</p><p class="sim-big">' + st.ok + ' de ' + total + '</p><p>' + pct + '% · Hacían falta ' + need + ' de ' + total + ' (' + st.cfg.pass + '%) · Tiempo: ' + fmtTime(secs) + (timeUp ? ' · Se terminó el tiempo' : '') + '</p></div>' +
+      (review.length ? '<h2 class="sim-h">Repasá lo que fallaste (' + review.length + ')</h2><ol class="sim-review">' + review.map(function (r) {
+        var c = r.it.opts.filter(function (o) { return o.ok; })[0].t;
+        return '<li><p class="sim-rq">' + esc(r.it.question) + '</p><p class="sim-ra">' + (r.chosen === null ? 'Sin responder.' : 'Tu respuesta: <span class="bad">' + esc(r.chosen) + '</span>') + '</p><p class="sim-ra">Correcta: <span class="good">' + esc(c) + '</span></p>' + (r.it.explanation ? '<p class="sim-ex">' + esc(r.it.explanation) + '</p>' : '') + '</li>';
+      }).join('') + '</ol>' : '<p class="quiz-note">¡Sin errores!</p>') +
+      '<div class="sim-actions"><button class="btn btn-primary" type="button" id="sim-again">Repetir simulacro de ' + esc(st.cfg.name) + '</button><button class="btn btn-ghost" type="button" id="sim-back">Volver</button></div>';
+    window.scrollTo({ top: 0 });
+    document.getElementById('sim-again').addEventListener('click', function () { simRun(st.key); });
+    document.getElementById('sim-back').addEventListener('click', simStart);
+  }
+
   var checkItems = [];
   function checklistView(items) {
     checkItems = items;
@@ -379,7 +467,7 @@
 
   function inicioView() {
     var tiles = tree.map(function (t) { return ['s-' + t.subs[0].id, t.title, t.subs.slice(0, 3).map(function (s) { return s.title; }).join(', ')]; });
-    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Autocuestionarios', 'Practicá para el examen teórico.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
+    tiles.push(['novedades', 'Novedades', 'Cambios en las normas de tránsito de la zona.'], ['cuestionarios', 'Autocuestionarios', 'Practicá para el examen teórico.'], ['simulacro', 'Simulacro de examen', 'Rendí con el tiempo y el puntaje reales.'], ['proxima-clase', 'Próxima clase', 'Reservá tu lugar en Neocita.']);
     return '<div class="view-head"><h1 id="view-title" tabindex="-1">Hola, ' + esc((session.full_name || session.username).split(' ')[0]) + '</h1><p>Tu material de estudio, siempre disponible.</p></div>' +
       '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#' + t[0] + '"><h2>' + esc(t[1]) + '</h2><p>' + esc(t[2]) + '</p></a>'; }).join('') + '</div>';
   }
@@ -445,7 +533,8 @@
     if (id === 'inicio') return Promise.resolve(inicioView());
     if (id === 'proxima-clase') return Promise.resolve(head(id) + proximaView());
     if (id === 'novedades') return Promise.all([API.listNews(), API.listFavorites().catch(function () { return []; })]).then(function (r) { return head(id) + newsView(r[0], r[1]); });
-    if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + quizView(q); });
+    if (id === 'cuestionarios') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + quizView(q); });
+    if (id === 'simulacro') return API.listQuestions().then(function (q) { return head(id) + practiceTabs(id) + simView(q); });
     var sub = subById[id];
     return API.listContent(sub.id).then(function (items) {
       return head(id) + (sub.layout === 'checklist' ? checklistView(items) : sub.layout === 'videos' ? videoGrid(items) : fileList(items));
@@ -454,10 +543,11 @@
 
   var token = 0;
   function route(first) {
+    stopSim();
     var id = routeId(), view = document.getElementById('view'); if (!view) return;
     var info = routeInfo(id);
     document.getElementById('nav').innerHTML = navHtml(id);
-    document.querySelectorAll('#tabbar a').forEach(function (a) { if (a.dataset.tab === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.querySelectorAll('#tabbar a').forEach(function (a) { if (a.dataset.tab === (id === 'simulacro' ? 'cuestionarios' : id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = info.t + ' | Campus Claudio';
     var my = ++token;
     view.setAttribute('aria-busy', 'true');
@@ -466,7 +556,7 @@
     Promise.all([content(id), minWait]).then(function (r) {
       if (my !== token) return;
       view.innerHTML = r[0]; view.removeAttribute('aria-busy');
-      bindQuiz(); bindChecklist(); loadThumbs();
+      bindQuiz(); bindSim(); bindChecklist(); loadThumbs();
       if (first !== true) { var h = document.getElementById('view-title'); if (h) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     }).catch(function (x) {
       if (my !== token) return;

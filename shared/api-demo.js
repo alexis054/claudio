@@ -106,7 +106,8 @@
       return Promise.resolve(item.url || null);
     },
     listQuestions: function () { return wait(db().questions.filter(function (q) { return q.published; })); },
-    saveAttempt: function (score, total) { var m = me(); if (m) { db().attempts.push({ id: uid(), user_id: m.id, score: score, total: total, created_at: new Date().toISOString() }); save(); } return Promise.resolve(); },
+    saveAttempt: function (score, total, extra) { var m = me(); if (m) { var a = { id: uid(), user_id: m.id, score: score, total: total, created_at: new Date().toISOString(), mode: 'practica' }; if (extra) { a.mode = extra.mode; a.bank = extra.bank; a.passed = extra.passed; a.seconds = extra.seconds; } db().attempts.push(a); save(); } return Promise.resolve(); },
+    listSimAttempts: function () { var m = me(); return wait(m ? db().attempts.filter(function (a) { return a.user_id === m.id && a.mode === 'simulacro'; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).slice(0, 6) : []); },
 
     listStudents: function () { needAdmin(); return wait(db().profiles.filter(function (p) { return p.role === 'student'; }).map(pub)); },
     createStudent: function (s) {
@@ -134,12 +135,12 @@
     saveQuestion: function (q) {
       needAdmin(); var d = db(); var row = d.questions.filter(function (x) { return x.id === q.id; })[0];
       if (!row) { row = { id: uid() }; d.questions.push(row); }
-      ['question', 'options', 'correct', 'explanation', 'published'].forEach(function (k) { row[k] = q[k]; });
+      ['question', 'options', 'correct', 'explanation', 'published'].forEach(function (k) { row[k] = q[k]; }); row.bank = q.bank || 'zarate';
       save(); return wait(true);
     },
     importQuestions: function (list) {
       needAdmin(); var d = db();
-      list.forEach(function (q) { d.questions.push({ id: uid(), question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: q.published !== false }); });
+      list.forEach(function (q) { d.questions.push({ id: uid(), question: q.question, options: q.options, correct: q.correct, explanation: q.explanation || '', published: q.published !== false, bank: q.bank || 'zarate' }); });
       save(); return wait(list.length);
     },
     listNews: function () { return wait((db().news || []).filter(function (n) { return n.published; }).sort(function (a, b) { return a.published_at < b.published_at ? 1 : -1; })); },
